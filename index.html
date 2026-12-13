@@ -1,436 +1,1569 @@
 <!DOCTYPE html>
-<html lang="zh-TW" dir="ltr">
+<html lang="en" dir="ltr">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>God Mode 6.0: 全知領域 (The Omniscient)</title>
+    <meta name="description" content="God Mode 6.0: The Omniscient — a novelty god-mode dashboard with HUD telemetry, visual effects, commands, and procedural NODE cards.">
+    <title>God Mode 6.0: The Omniscient</title>
     <style>
-        /* =========================================================
-           [舊有保留區] 5.0 所有 CSS (完全未刪)
-           ========================================================= */
         :root { --bg-color: #050510; --text-color: #e2e8f0; --card-bg: rgba(20, 25, 40, 0.6); --primary: #0ff; --secondary: #f0f; --font-family: 'Courier New', Courier, monospace; }
         * { box-sizing: border-box; }
         html { font-size: 16px; transition: 0.3s; scroll-behavior: smooth; }
-        body { font-family: var(--font-family); background: var(--bg-color); color: var(--text-color); margin: 0; padding: 0; overflow-x: hidden; transition: 0.5s; cursor: crosshair; }
+        body { font-family: var(--font-family); background: var(--bg-color); color: var(--text-color); margin: 0; padding: 0; overflow-x: hidden; transition: background 0.5s; cursor: crosshair; }
         .aurora-bg { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: radial-gradient(circle at 50% 50%, rgba(0, 255, 255, 0.1), rgba(255, 0, 255, 0.05), transparent 60%); filter: blur(60px); z-index: -2; animation: aurora 10s infinite alternate; }
         @keyframes aurora { 0% { transform: scale(1) rotate(0deg); } 100% { transform: scale(1.5) rotate(15deg); } }
         .crt-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06)); background-size: 100% 4px, 6px 100%; pointer-events: none; z-index: 9998; opacity: 0.8; box-shadow: inset 0 0 100px rgba(0,0,0,0.9); }
-        .crt-curve { animation: crt-flicker 0.15s infinite; border-radius: 50% / 10%; }
+        .crt-curve { animation: crt-flicker 0.15s infinite; }
         @keyframes crt-flicker { 0% { opacity: 0.95; } 100% { opacity: 1; } }
-        #matrix-canvas { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: -1; opacity: 0; transition: 1s; pointer-events: none; }
+        #matrix-canvas { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: -1; opacity: 0; transition: opacity 1s; pointer-events: none; }
         #particle-canvas { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: 9997; pointer-events: none; }
-        /* [NEW] 神經網路圖層 */
         #neural-canvas { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: -1; pointer-events: none; opacity: 0.5; mix-blend-mode: screen; }
+        body.perf-mode .aurora-bg, body.perf-mode .crt-curve { animation: none; }
+        body.perf-mode #neural-canvas, body.perf-mode #particle-canvas { display: none; }
 
-        header { position: sticky; top: 0; z-index: 1000; padding: 1rem; backdrop-filter: blur(20px) saturate(150%); -webkit-backdrop-filter: blur(20px); background: linear-gradient(180deg, rgba(10,15,30,0.9) 0%, rgba(10,15,30,0) 100%); border-bottom: 2px solid var(--primary); box-shadow: 0 0 20px var(--primary); }
+        header { position: sticky; top: 0; z-index: 1000; padding: 1rem; backdrop-filter: blur(20px) saturate(150%); -webkit-backdrop-filter: blur(20px); background: linear-gradient(180deg, rgba(10,15,30,0.92) 0%, rgba(10,15,30,0.75) 100%); border-bottom: 2px solid var(--primary); box-shadow: 0 0 20px var(--primary); }
         .glitch-text { position: relative; font-size: 2rem; font-weight: 900; margin: 0; text-transform: uppercase; color: #fff; text-shadow: 0 0 10px var(--primary), 0 0 20px var(--secondary); letter-spacing: 2px; }
-        .glitch-text::before, .glitch-text::after { content: attr(data-text); position: absolute; top: 0; left: 0; opacity: 0.8; }
+        .glitch-text::before, .glitch-text::after { content: attr(data-text); position: absolute; top: 0; left: 0; opacity: 0.8; pointer-events: none; }
         .glitch-text::before { color: var(--primary); z-index: -1; transform: translate(-3px, 1px); animation: glitch-anim 0.3s cubic-bezier(.25, .46, .45, .94) both infinite; }
         .glitch-text::after { color: var(--secondary); z-index: -2; transform: translate(3px, -1px); animation: glitch-anim 0.3s cubic-bezier(.25, .46, .45, .94) reverse both infinite; }
+        @keyframes glitch-anim { 0% { clip-path: inset(20% 0 60% 0); } 50% { clip-path: inset(60% 0 10% 0); } 100% { clip-path: inset(10% 0 80% 0); } }
 
         .hud-panel { font-size: 10px; color: var(--primary); display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; padding: 5px; background: rgba(0, 255, 255, 0.1); border: 1px dotted var(--primary); }
-        .controls-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 5px; max-height: 150px; overflow-y: auto; padding-right: 5px; }
+        .controls-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 5px; max-height: 168px; overflow-y: auto; padding-right: 5px; }
         .controls-grid::-webkit-scrollbar { width: 5px; } .controls-grid::-webkit-scrollbar-thumb { background: var(--primary); }
 
-        .btn { background: transparent; color: var(--primary); border: 1px solid var(--primary); padding: 5px; font-size: 0.75rem; cursor: pointer; position: relative; overflow: hidden; transition: 0.2s; font-family: monospace; text-transform: uppercase; white-space: nowrap; }
-        .btn:hover { background: var(--primary); color: #000; box-shadow: 0 0 15px var(--primary); transform: scale(0.95); }
-        .btn:active { transform: scale(0.85); }
+        .btn { background: transparent; color: var(--primary); border: 1px solid var(--primary); padding: 6px 5px; min-height: 34px; font-size: 0.75rem; cursor: pointer; position: relative; overflow: hidden; transition: 0.2s; font-family: monospace; text-transform: uppercase; white-space: nowrap; }
+        .btn:hover { background: var(--primary); color: #000; box-shadow: 0 0 15px var(--primary); }
+        .btn:active { transform: scale(0.95); }
+        .btn[aria-pressed="true"] { background: var(--primary); color: #000; box-shadow: 0 0 12px var(--primary); }
+        .btn:focus-visible, .mega-input:focus-visible, select:focus-visible { outline: 2px solid var(--secondary); outline-offset: 2px; }
         .btn.danger { border-color: red; color: red; } .btn.danger:hover { background: red; color: white; box-shadow: 0 0 20px red; }
-        .mega-input { background: rgba(0,0,0,0.5); color: var(--primary); border: 1px solid var(--primary); padding: 5px; font-family: monospace; width: 100%; outline: none; transition: 0.3s; grid-column: 1 / -1; }
+        .mega-input { background: rgba(0,0,0,0.5); color: var(--primary); border: 1px solid var(--primary); padding: 8px; font-family: monospace; width: 100%; outline: none; transition: 0.3s; margin-top: 8px; font-size: 0.9rem; }
+        .mega-input::placeholder { color: rgba(0,255,255,0.55); }
 
-        .container { padding: 2rem; display: grid; gap: 30px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); perspective: 1200px; z-index: 10; position: relative; margin-bottom: 200px; }
-        .card { background: var(--card-bg); border: 1px solid rgba(0, 255, 255, 0.3); border-radius: 8px; padding: 15px; box-shadow: 0 15px 25px rgba(0,0,0,0.5); backdrop-filter: blur(10px); transition: transform 0.4s, opacity 0.5s, box-shadow 0.3s, filter 0.3s; transform-style: preserve-3d; position: relative; }
-        .card:hover { transform: translateY(-10px) rotateX(5deg) rotateY(-5deg) scale(1.02); box-shadow: 20px 20px 30px rgba(0,0,0,0.5), 0 0 15px var(--primary); z-index: 20; }
-        .card::before { content: ""; position: absolute; top: 0; left: -100%; width: 50%; height: 100%; background: linear-gradient(to right, transparent, rgba(255,255,255,0.2), transparent); transform: skewX(-20deg); transition: 0.5s; }
+        .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 0.8rem 2rem 0; position: relative; z-index: 10; font-size: 0.8rem; color: var(--primary); }
+        .toolbar select { background: rgba(0,0,0,0.6); color: var(--primary); border: 1px solid var(--primary); font-family: monospace; padding: 6px; min-height: 34px; }
+        #card-count { margin-left: auto; color: #9fd; }
+        #stats-panel { display: none; margin: 0.8rem 2rem 0; padding: 12px; border: 1px solid var(--secondary); background: rgba(20,0,30,0.75); color: #f5d0fe; font-size: 0.85rem; position: relative; z-index: 10; }
+        #stats-panel.open { display: block; }
+        #stats-panel .stat-grid { display: flex; flex-wrap: wrap; gap: 16px; }
+        #stats-panel b { color: var(--primary); }
+
+        .container { padding: 1.2rem 2rem 2rem; display: grid; gap: 30px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); perspective: 1200px; z-index: 10; position: relative; }
+        .card { background: var(--card-bg); border: 1px solid rgba(0, 255, 255, 0.3); border-radius: 8px; padding: 15px; box-shadow: 0 15px 25px rgba(0,0,0,0.5); backdrop-filter: blur(10px); transition: transform 0.4s, opacity 0.5s, box-shadow 0.3s, filter 0.3s; transform-style: preserve-3d; position: relative; overflow: hidden; }
+        .card:hover { box-shadow: 20px 20px 30px rgba(0,0,0,0.5), 0 0 15px var(--primary); z-index: 20; }
+        .card::before { content: ""; position: absolute; top: 0; left: -100%; width: 50%; height: 100%; background: linear-gradient(to right, transparent, rgba(255,255,255,0.2), transparent); transform: skewX(-20deg); transition: 0.5s; pointer-events: none; }
         .card:hover::before { left: 200%; }
-        .card img { width: 100%; height: 120px; object-fit: cover; border-bottom: 2px solid var(--primary); filter: sepia(100%) hue-rotate(180deg); transition: 0.5s; }
-        .card:hover img { filter: sepia(0%); transform: translateZ(20px); }
-        .card h2 { transform: translateZ(30px); text-shadow: 2px 2px 0 #000; margin: 10px 0; font-size: 1.2rem; }
-        .card p { transform: translateZ(10px); font-size: 0.85rem; color: #aaa; }
+        .card img { width: 100%; height: 120px; object-fit: cover; border-bottom: 2px solid var(--primary); filter: sepia(100%) hue-rotate(180deg); transition: 0.5s; background: linear-gradient(135deg, #123, #312); }
+        .card:hover img { filter: sepia(0%); }
+        .card h2 { text-shadow: 2px 2px 0 #000; margin: 10px 0; font-size: 1.2rem; word-break: break-all; }
+        .card p { font-size: 0.85rem; color: #aaa; }
+        .card .card-actions { margin-top: 15px; display: flex; gap: 8px; flex-wrap: wrap; }
+        .card .fav-btn[aria-pressed="true"] { background: gold; border-color: gold; color: #000; box-shadow: 0 0 12px gold; }
+        .card.hacked { border-color: #0f0; box-shadow: 0 0 18px rgba(0,255,0,0.45); }
+        .card.deleted { opacity: 0.45; filter: grayscale(1); }
+        .mini-graph { margin-top: 10px; opacity: 0.5; width: 100%; height: 20px; }
+        .empty-msg { grid-column: 1 / -1; text-align: center; color: var(--primary); padding: 3rem 1rem; border: 1px dashed var(--primary); }
+        .container.zero-g .card { transform: translateY(45vh) rotate(18deg); transition: transform 2.5s ease-in; }
+        body.eff-pixel .card img { image-rendering: pixelated; transform: scale(1.6); }
+        body.eff-pixel .container { background-image: repeating-conic-gradient(rgba(0,255,255,0.08) 0% 25%, transparent 0% 50%); background-size: 12px 12px; }
+        #load-more-wrap { text-align: center; padding: 0 2rem 2rem; position: relative; z-index: 10; margin-bottom: 210px; }
+        #sentinel { height: 1px; }
 
-        #scroll-progress { position: fixed; top: 0; left: 0; height: 3px; background: var(--primary); z-index: 9999; transition: 0.1s; box-shadow: 0 0 10px var(--primary); }
-        .toast { position: fixed; bottom: 220px; right: 20px; background: var(--primary); color: #000; padding: 10px 20px; font-weight: bold; font-family: monospace; z-index: 10000; animation: slideIn 0.3s forwards; box-shadow: 5px 5px 0 var(--secondary); border: 1px solid #fff; }
-        @keyframes slideIn { from { transform: translateX(100%); } to { transform: translateX(0); } }
+        #scroll-progress { position: fixed; top: 0; left: 0; height: 3px; width: 0; background: var(--primary); z-index: 9999; box-shadow: 0 0 10px var(--primary); }
+        #toast-stack { position: fixed; bottom: 220px; right: 20px; z-index: 10000; display: flex; flex-direction: column; gap: 8px; align-items: flex-end; max-width: min(92vw, 420px); }
+        .toast { background: var(--primary); color: #000; padding: 10px 14px; font-weight: bold; font-family: monospace; animation: slideIn 0.3s forwards; box-shadow: 5px 5px 0 var(--secondary); border: 1px solid #fff; display: flex; gap: 10px; align-items: center; }
+        .toast button { background: #000; color: var(--primary); border: 1px solid #000; font-family: monospace; cursor: pointer; padding: 4px 8px; text-transform: uppercase; }
+        @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
 
-        .eff-invert { filter: invert(1) hue-rotate(180deg); }
         .eff-spin { animation: world-spin 5s linear infinite; }
         @keyframes world-spin { to { transform: rotate(360deg) scale(0.5); } }
-
-        #terminal { position: fixed; bottom: 0; left: 0; width: 100vw; height: 200px; background: rgba(0,0,0,0.9); border-top: 2px solid var(--secondary); color: #0f0; font-family: monospace; padding: 10px; overflow-y: auto; z-index: 9000; font-size: 12px; box-shadow: 0 -10px 30px rgba(255,0,255,0.2); }
-        #terminal p { margin: 2px 0; border-bottom: 1px dashed rgba(0,255,0,0.2); padding-bottom: 2px; }
-        #dynamic-styles { display: none; }
-        #hyper-styles { display: none; } /* 用於存放 50 種新特效 */
-        .sys-widget { display: inline-block; background: #111; padding: 2px 5px; border-radius: 3px; border: 1px solid #333; margin: 2px; }
-        
-        /* 輔助類別 (融化特效等) */
         .eff-melt { animation: melt 2s infinite alternate; }
         @keyframes melt { to { filter: blur(4px) contrast(200%) hue-rotate(90deg); transform: scaleY(1.2) translateY(20px); } }
 
-        /* =========================================================
-           [NEW] 免責聲明 Modal
-           ========================================================= */
-        #disclaimer-overlay {
-            position: fixed; inset: 0; z-index: 10001;
-            background: rgba(0, 0, 0, 0.85);
-            backdrop-filter: blur(8px) saturate(120%);
-            -webkit-backdrop-filter: blur(8px) saturate(120%);
-            display: flex; align-items: center; justify-content: center;
-            padding: 1rem;
-            animation: disclaimerFade 0.4s ease-out;
-        }
-        @keyframes disclaimerFade { from { opacity: 0; } to { opacity: 1; } }
-        #disclaimer-modal {
-            background: linear-gradient(160deg, rgba(20, 25, 40, 0.95), rgba(10, 10, 20, 0.95));
-            border: 2px solid var(--primary);
-            box-shadow: 0 0 40px var(--primary), 0 0 80px rgba(255, 0, 255, 0.3), inset 0 0 30px rgba(0, 255, 255, 0.1);
-            color: var(--text-color);
-            font-family: var(--font-family);
-            max-width: 620px; width: 100%;
-            padding: 2rem;
-            border-radius: 8px;
-            position: relative;
-            animation: disclaimerPop 0.5s cubic-bezier(.2, .8, .3, 1.3);
-        }
-        @keyframes disclaimerPop { from { transform: scale(0.85) translateY(20px); opacity: 0; } to { transform: scale(1) translateY(0); opacity: 1; } }
-        #disclaimer-modal::before {
-            content: ""; position: absolute; inset: -2px; z-index: -1; border-radius: 8px;
-            background: linear-gradient(45deg, var(--primary), var(--secondary), var(--primary));
-            filter: blur(12px); opacity: 0.4;
-        }
-        #disclaimer-modal h2 {
-            margin: 0 0 1rem; color: var(--primary);
-            text-shadow: 0 0 10px var(--primary), 0 0 20px var(--secondary);
-            font-size: 1.5rem; text-transform: uppercase; letter-spacing: 2px;
-            border-bottom: 1px dashed var(--primary); padding-bottom: 0.5rem;
-        }
-        #disclaimer-modal .disclaimer-body {
-            font-size: 0.95rem; line-height: 1.7; margin: 1rem 0 1.5rem;
-            max-height: 50vh; overflow-y: auto; padding-right: 8px;
-        }
-        #disclaimer-modal .disclaimer-body::-webkit-scrollbar { width: 6px; }
-        #disclaimer-modal .disclaimer-body::-webkit-scrollbar-thumb { background: var(--primary); }
-        #disclaimer-modal .disclaimer-body p { margin: 0.5rem 0; }
-        #disclaimer-modal .disclaimer-body strong { color: var(--secondary); }
-        #disclaimer-actions {
-            display: flex; gap: 1rem; justify-content: flex-end; flex-wrap: wrap;
-            border-top: 1px dashed var(--primary); padding-top: 1rem;
-        }
-        #disclaimer-actions .btn { padding: 10px 20px; font-size: 0.9rem; }
-        body.disclaimer-locked { overflow: hidden; }
-    </style>
-</head>
-<body class="crt-curve disclaimer-locked">
+        #terminal { position: fixed; bottom: 0; left: 0; width: 100vw; height: 200px; background: rgba(0,0,0,0.92); border-top: 2px solid var(--secondary); color: #0f0; font-family: monospace; padding: 10px; overflow-y: auto; z-index: 9000; font-size: 12px; box-shadow: 0 -10px 30px rgba(255,0,255,0.2); }
+        #terminal p { margin: 2px 0; border-bottom: 1px dashed rgba(0,255,0,0.2); padding-bottom: 2px; word-break: break-word; }
+        .sys-widget { display: inline-block; background: #111; padding: 2px 5px; border-radius: 3px; border: 1px solid #333; margin: 2px; }
 
-    <div id="disclaimer-overlay" role="dialog" aria-modal="true" aria-labelledby="disclaimer-title">
-        <div id="disclaimer-modal">
-            <h2 id="disclaimer-title">⚠️ 免責聲明 / Disclaimer</h2>
-            <div class="disclaimer-body">
-                <p>歡迎進入 <strong>God Mode 6.0: Omniscient</strong>。在繼續瀏覽本網站之前，請仔細閱讀以下條款：</p>
-                <p>本站包含大量動態視覺特效、閃爍動畫、音訊回饋與高密度運算（粒子系統、神經網路圖層、即時濾鏡等），<strong>可能引發不適、暈眩、光敏性癲癇或裝置效能負擔</strong>。請於充分知悉風險後再行使用。</p>
-                <p>本站對於（但不限於）以下因瀏覽、使用、互動本網站所造成之任何後果，<strong>一概不負任何責任</strong>：</p>
-                <p>‧ 視覺、聽覺或生理上之不適、傷害或健康影響<br>
-                ‧ 裝置效能降低、發熱、當機、瀏覽器無回應或資料遺失<br>
-                ‧ 因觸發各項實驗性功能（如螢幕錄影、PiP、語音合成、震動、指標鎖定、剪貼簿存取等）造成之任何直接或間接損失<br>
-                ‧ 任何其他可預見或不可預見之損害</p>
-                <p>點選「<strong>我已詳閱並同意</strong>」即表示您已年滿法定年齡、知悉並接受上述全部風險與條款，並自願承擔使用本網站之一切後果。若不同意，請立即離開本站。</p>
+        .overlay { position: fixed; inset: 0; z-index: 10001; background: rgba(0,0,0,0.85); backdrop-filter: blur(8px) saturate(120%); -webkit-backdrop-filter: blur(8px) saturate(120%); display: flex; align-items: center; justify-content: center; padding: 1rem; animation: fadeIn 0.4s ease-out; }
+        .overlay[hidden] { display: none; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        .modal { background: linear-gradient(160deg, rgba(20,25,40,0.97), rgba(10,10,20,0.97)); border: 2px solid var(--primary); box-shadow: 0 0 40px var(--primary), 0 0 80px rgba(255,0,255,0.3); color: var(--text-color); font-family: var(--font-family); max-width: 640px; width: 100%; padding: 2rem; border-radius: 8px; position: relative; max-height: 90vh; overflow-y: auto; animation: popIn 0.5s cubic-bezier(.2,.8,.3,1.3); }
+        @keyframes popIn { from { transform: scale(0.85) translateY(20px); opacity: 0; } to { transform: scale(1) translateY(0); opacity: 1; } }
+        .modal h2 { margin: 0 0 1rem; color: var(--primary); text-shadow: 0 0 10px var(--primary), 0 0 20px var(--secondary); font-size: 1.4rem; text-transform: uppercase; letter-spacing: 2px; border-bottom: 1px dashed var(--primary); padding-bottom: 0.5rem; }
+        .modal .body-text { font-size: 0.95rem; line-height: 1.7; margin: 1rem 0 1.5rem; }
+        .modal .body-text p { margin: 0.5rem 0; }
+        .modal .body-text strong { color: var(--secondary); }
+        .modal .body-text code { color: var(--primary); background: rgba(0,255,255,0.1); padding: 1px 5px; }
+        .modal table { border-collapse: collapse; width: 100%; font-size: 0.85rem; }
+        .modal td { padding: 4px 8px; border-bottom: 1px dashed rgba(0,255,255,0.25); vertical-align: top; }
+        .modal-actions { display: flex; gap: 1rem; justify-content: flex-end; flex-wrap: wrap; border-top: 1px dashed var(--primary); padding-top: 1rem; }
+        .modal-actions .btn { padding: 10px 20px; font-size: 0.9rem; }
+        body.modal-locked { overflow: hidden; }
+        #barcode-video { width: 100%; max-height: 50vh; background: #000; border: 1px solid var(--primary); }
+        #detonator-overlay { z-index: 10002; background: rgba(40,0,0,0.96); flex-direction: column; text-align: center; }
+        #detonator-overlay h2 { color: red; font-size: clamp(2rem, 8vw, 5rem); text-shadow: 0 0 30px red; margin: 0 0 1rem; }
+
+        @media (max-width: 640px) {
+            .glitch-text { font-size: 1.25rem; }
+            .container { padding: 1rem; grid-template-columns: 1fr; gap: 18px; }
+            .toolbar, #stats-panel { padding-left: 1rem; padding-right: 1rem; margin-left: 0; margin-right: 0; }
+            .controls-grid { grid-template-columns: repeat(auto-fill, minmax(102px, 1fr)); max-height: 132px; }
+            #terminal { height: 150px; }
+            #load-more-wrap { margin-bottom: 160px; }
+            #toast-stack { bottom: 165px; right: 10px; }
+            .modal { padding: 1.2rem; }
+            #card-count { margin-left: 0; width: 100%; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .aurora-bg, .crt-curve, .glitch-text::before, .glitch-text::after { animation: none; }
+            html { scroll-behavior: auto; }
+        }
+    </style>
+    <style id="dynamic-styles"></style>
+    <style id="hyper-styles"></style>
+</head>
+<body class="crt-curve modal-locked">
+
+    <div class="overlay" id="disclaimer-overlay" role="dialog" aria-modal="true" aria-labelledby="disclaimer-title">
+        <div class="modal">
+            <h2 id="disclaimer-title">&#9888;&#65039; Disclaimer</h2>
+            <div class="body-text" id="disclaimer-body">
+                <p>Welcome to <strong>God Mode 6.0: The Omniscient</strong>. Please read the following before continuing:</p>
+                <p>This site contains heavy dynamic visual effects, flashing animations, audio feedback, and high-density computation (particle systems, a neural-network layer, real-time filters, and more), which <strong>may cause discomfort, dizziness, photosensitive seizures, or device performance strain</strong>. Use it only if you understand these risks.</p>
+                <p>This site accepts <strong>no responsibility whatsoever</strong> for any consequence of browsing, using, or interacting with it, including but not limited to:</p>
+                <p>&bull; Visual, auditory, or physical discomfort, injury, or health effects<br>
+                &bull; Reduced device performance, overheating, crashes, browser freezes, or data loss<br>
+                &bull; Any direct or indirect loss caused by triggering experimental features (screen recording, picture-in-picture, speech synthesis, vibration, pointer lock, clipboard access, camera scanning, etc.)<br>
+                &bull; Any other foreseeable or unforeseeable damage</p>
+                <p>Clicking &ldquo;<strong>I have read and agree</strong>&rdquo; means you are of legal age, understand and accept all of the above risks and terms, and voluntarily assume every consequence of using this site. If you do not agree, please leave now.</p>
             </div>
-            <div id="disclaimer-actions">
-                <button class="btn danger" id="disclaimer-reject">✕ 不同意並離開</button>
-                <button class="btn" id="disclaimer-accept">✓ 我已詳閱並同意</button>
+            <div class="modal-actions">
+                <button class="btn danger" id="disclaimer-reject">&#10005; I disagree — leave</button>
+                <button class="btn" id="disclaimer-accept">&#10003; I have read and agree</button>
             </div>
         </div>
     </div>
 
+    <div class="overlay" id="help-overlay" role="dialog" aria-modal="true" aria-labelledby="help-title" hidden>
+        <div class="modal">
+            <h2 id="help-title">? Command Help</h2>
+            <div class="body-text">
+                <p>Type in the search box to filter NODE cards by title or description. Press <strong>Enter</strong> to run a command:</p>
+                <table>
+                    <tr><td><code>help</code></td><td>Open this help</td><td><code>clear</code></td><td>Clear the terminal</td></tr>
+                    <tr><td><code>matrix</code></td><td>Toggle Matrix rain</td><td><code>konami</code></td><td>Trigger the Konami effect</td></tr>
+                    <tr><td><code>reset</code></td><td>Reset all effects</td><td><code>undo</code></td><td>Undo last card delete/hack</td></tr>
+                    <tr><td><code>add</code></td><td>Add a new NODE card</td><td><code>theme</code></td><td>Cycle theme preset</td></tr>
+                    <tr><td><code>disco</code></td><td>Toggle Disco mode</td><td><code>stats</code></td><td>Toggle stats panel</td></tr>
+                    <tr><td><code>export</code></td><td>Export data as JSON</td><td><code>log</code></td><td>Export terminal log</td></tr>
+                    <tr><td><code>fav</code></td><td>Show favorites only</td><td><code>all</code></td><td>Show all cards</td></tr>
+                    <tr><td><code>sort asc|desc</code></td><td>Sort cards by title</td><td><code>pomodoro 5</code></td><td>Start a 5-minute timer</td></tr>
+                    <tr><td><code>joke</code> / <code>uuid</code></td><td>Tell a joke / copy a UUID</td><td><code>share</code></td><td>Share or copy link</td></tr>
+                    <tr><td><code>invert</code> <code>blur</code> <code>bw</code></td><td>Toggle filters</td><td><code>gravity</code> <code>chaos</code></td><td>Toggle card effects</td></tr>
+                    <tr><td><code>synth on|off</code></td><td>Toggle synth audio</td><td><code>crt</code> <code>pixel</code></td><td>Toggle CRT / pixelate</td></tr>
+                </table>
+                <p><strong>Keyboard shortcuts</strong> (when not typing): <code>?</code> help &middot; <code>/</code> focus search &middot; <code>m</code> matrix &middot; <code>t</code> theme &middot; <code>s</code> stats &middot; <code>f</code> favorites &middot; <code>r</code> reset effects &middot; <code>p</code> pomodoro start/pause &middot; <code>Esc</code> close dialog / restore</p>
+                <p>Every destructive effect can be undone with <strong>Reset Effects</strong> (<code>r</code>). Card hack/delete/favorite state is saved in your browser.</p>
+            </div>
+            <div class="modal-actions"><button class="btn" id="help-close">Close (Esc)</button></div>
+        </div>
+    </div>
+
+    <div class="overlay" id="barcode-overlay" role="dialog" aria-modal="true" aria-labelledby="barcode-title" hidden>
+        <div class="modal">
+            <h2 id="barcode-title">&#128247; Barcode Scanner</h2>
+            <div class="body-text">
+                <video id="barcode-video" playsinline muted></video>
+                <p id="barcode-status">Starting camera&hellip;</p>
+            </div>
+            <div class="modal-actions"><button class="btn danger" id="barcode-close">Stop scanner</button></div>
+        </div>
+    </div>
+
     <div id="scroll-progress"></div>
-    <div class="aurora-bg"></div>
-    <div class="crt-overlay" id="crt"></div>
-    <canvas id="matrix-canvas"></canvas>
-    <canvas id="particle-canvas"></canvas>
-    <canvas id="neural-canvas"></canvas> <style id="dynamic-styles"></style>
-    <style id="hyper-styles"></style> <header id="main-header">
+    <div class="aurora-bg" aria-hidden="true"></div>
+    <div class="crt-overlay" id="crt" aria-hidden="true"></div>
+    <canvas id="matrix-canvas" aria-hidden="true"></canvas>
+    <canvas id="particle-canvas" aria-hidden="true"></canvas>
+    <canvas id="neural-canvas" aria-hidden="true"></canvas>
+
+    <header id="main-header">
         <h1 class="glitch-text" data-text="God Mode 6.0: Omniscient">God Mode 6.0: Omniscient</h1>
-        
-        <div class="hud-panel">
-            <span id="hw-info">💻 CPU: -</span> | <span id="mem-info">🧠 RAM: -</span> | <span id="net-info">📶 網速: -</span> | 
-            <span id="bat-info">🔋 電量: -</span> | <span id="apm-info">🖱️ APM: 0</span> | <span id="timer-info">🍅 番茄鐘: 25:00</span> |
-            <span id="midi-info">🎹 MIDI: 偵測中</span> | <span id="gamepad-info">🎮 搖桿: 無</span> |
-            <span class="sys-widget" id="sys-clock">🕒 00:00:00</span> | <span class="sys-widget" id="sys-uptime">⏱️ 運行: 0s</span> |
-            <span class="sys-widget" id="sys-mouse">📍 X:0 Y:0</span> | <span class="sys-widget" id="sys-keys">⌨️ 鍵盤: None</span> |
-            <span class="sys-widget" id="sys-screen">📺 螢幕: 0x0</span> | <span class="sys-widget" id="sys-orient">🔄 方向: -</span> |
-            <span class="sys-widget" id="sys-scroll">📜 滾速: 0px/s</span> | <span class="sys-widget" id="sys-idle">💤 閒置: 0s</span>
-            <span class="sys-widget" id="sys-audio" style="color:yellow;">🔊 Synth: 關閉</span>
+
+        <div class="hud-panel" aria-label="System telemetry">
+            <span id="hw-info">&#128187; CPU: -</span> | <span id="mem-info">&#129504; RAM: -</span> | <span id="net-info">&#128246; Network: -</span> |
+            <span id="bat-info">&#128267; Battery: -</span> | <span id="apm-info">&#128433;&#65039; APM: 0</span> | <span id="timer-info">&#127813; Pomodoro: 25:00</span> |
+            <span id="midi-info">&#127929; MIDI: checking</span> | <span id="gamepad-info">&#127918; Gamepad: none</span> |
+            <span class="sys-widget" id="sys-clock">&#128339; 00:00:00</span> | <span class="sys-widget" id="sys-uptime">&#9201;&#65039; Uptime: 0s</span> |
+            <span class="sys-widget" id="sys-mouse">&#128205; X:0 Y:0</span> | <span class="sys-widget" id="sys-keys">&#9000;&#65039; Key: None</span> |
+            <span class="sys-widget" id="sys-screen">&#128250; Screen: 0x0</span> | <span class="sys-widget" id="sys-orient">&#128260; Orientation: -</span> |
+            <span class="sys-widget" id="sys-scroll">&#128220; Scroll: 0px/s</span> | <span class="sys-widget" id="sys-idle">&#128164; Idle: 0s</span>
+            <span class="sys-widget" id="sys-audio" style="color:yellow;">&#128266; Synth: off</span>
         </div>
 
         <div class="controls-grid" id="main-controls">
-            <button class="btn" id="f-matrix">🌧️ Matrix</button> <button class="btn" id="f-scroll">⬇️ 自動滾</button>
-            <button class="btn" id="f-font">🅰️ 字體切換</button> <button class="btn" id="f-crt">📺 關閉 CRT</button>
-            <button class="btn" id="f-pip">🖼️ PiP 子母</button> <button class="btn" id="f-tts">🗣️ 系統語音</button>
-            <button class="btn" id="f-color">🎨 吸色管</button> <button class="btn" id="f-record">🎥 螢幕錄影</button>
-            <button class="btn" id="f-share">📤 Share</button> <button class="btn" id="f-lock">🔒 鎖下游標</button>
-            <button class="btn" id="f-pomo">🍅 番茄鐘</button> <button class="btn" id="f-contact">👤 聯絡人</button>
-            <button class="btn" id="f-barcode">📷 條碼掃描</button> <button class="btn danger" id="f-boom">⚠️ 引爆器</button>
-            <button class="btn" id="n-uuid">🔑 產 UUID</button> <button class="btn" id="n-hex">#️⃣ 隨機色</button>
-            <button class="btn" id="n-joke">🤡 笑話</button> <button class="btn" id="n-invert">☯️ 反轉世界</button>
-            <button class="btn" id="n-blur">🌫️ 模糊</button> <button class="btn" id="n-pixel">🔲 像素化</button>
-            <button class="btn" id="n-shake">🫨 狂震</button> <button class="btn" id="n-rainbow">🌈 彩虹濾鏡</button>
-            <button class="btn" id="n-bw">🎞️ 黑白時代</button> <button class="btn" id="n-gravity">⬇️ 零重力</button>
-            <button class="btn" id="n-chaos">🌪️ 隨機動畫</button> <button class="btn" id="n-clear">🧹 清理終端</button>
-            
-            </div>
-        <input type="text" id="mega-search" class="mega-input" placeholder=">> 搜尋卡片或輸入指令... (try 'konami', 'matrix', 'clear')">
+            <button class="btn" id="x-help" aria-label="Open command help">? Help</button>
+            <button class="btn" id="x-reset">&#9851;&#65039; Reset Effects</button>
+            <button class="btn" id="x-undo">&#8617;&#65039; Undo</button>
+            <button class="btn" id="x-add">&#10133; Add Node</button>
+            <button class="btn" id="x-theme">&#127912; Theme</button>
+            <button class="btn" id="x-perf" aria-pressed="false">&#128034; Perf Mode</button>
+            <button class="btn" id="x-stats" aria-pressed="false">&#128202; Stats</button>
+            <button class="btn" id="x-copy">&#128279; Copy Link</button>
+            <button class="btn" id="x-export-log">&#128190; Export Log</button>
+            <button class="btn" id="x-export-json">&#128230; Export JSON</button>
+            <button class="btn" id="f-matrix" aria-pressed="false">&#127783;&#65039; Matrix</button>
+            <button class="btn" id="f-scroll" aria-pressed="false">&#11015;&#65039; Auto Scroll</button>
+            <button class="btn" id="f-font">&#127344;&#65039; Font Size</button>
+            <button class="btn" id="f-crt" aria-pressed="true">&#128250; CRT: On</button>
+            <button class="btn" id="f-pip">&#128444;&#65039; PiP</button>
+            <button class="btn" id="f-tts" aria-pressed="false">&#128483;&#65039; Text to Speech</button>
+            <button class="btn" id="f-color">&#127912; Eyedropper</button>
+            <button class="btn" id="f-record" aria-pressed="false">&#127909; Screen Record</button>
+            <button class="btn" id="f-share">&#128228; Share</button>
+            <button class="btn" id="f-lock" aria-pressed="false">&#128274; Lock Pointer</button>
+            <button class="btn" id="f-pomo" aria-pressed="false">&#127813; Pomodoro Start</button>
+            <button class="btn" id="f-pomo-reset">&#127813; Pomodoro Reset</button>
+            <button class="btn" id="f-contact">&#128100; Contacts</button>
+            <button class="btn" id="f-barcode">&#128247; Barcode Scan</button>
+            <button class="btn danger" id="f-boom">&#9888;&#65039; Detonator</button>
+            <button class="btn" id="n-uuid">&#128273; Copy UUID</button>
+            <button class="btn" id="n-hex">#&#65039;&#8419; Random Color</button>
+            <button class="btn" id="n-joke">&#129313; Joke</button>
+            <button class="btn" id="n-invert" aria-pressed="false">&#9775;&#65039; Invert World</button>
+            <button class="btn" id="n-blur" aria-pressed="false">&#127787;&#65039; Blur</button>
+            <button class="btn" id="n-pixel" aria-pressed="false">&#128306; Pixelate</button>
+            <button class="btn" id="n-shake" aria-pressed="false">&#129750; Shake</button>
+            <button class="btn" id="n-rainbow" aria-pressed="false">&#127752; Rainbow Filter</button>
+            <button class="btn" id="n-bw" aria-pressed="false">&#127902;&#65039; Black &amp; White</button>
+            <button class="btn" id="n-gravity" aria-pressed="false">&#11015;&#65039; Zero Gravity</button>
+            <button class="btn" id="n-chaos" aria-pressed="false">&#127786;&#65039; Chaos Animations</button>
+            <button class="btn" id="n-clear">&#129529; Clear Terminal</button>
+        </div>
+        <label class="visually-hidden" for="mega-search" style="position:absolute;left:-9999px;">Search cards or enter a command</label>
+        <input type="text" id="mega-search" class="mega-input" autocomplete="off" spellcheck="false"
+               placeholder="&gt;&gt; Search cards, or type a command and press Enter (try 'help', 'matrix', 'clear', 'konami')">
+        <input type="color" id="color-fallback" value="#00ffff" aria-label="Pick an accent color" style="position:absolute;opacity:0;pointer-events:none;width:1px;height:1px;">
     </header>
 
-    <main class="container" id="grid-container"></main>
+    <div class="toolbar">
+        <label for="filter-select">Show:</label>
+        <select id="filter-select">
+            <option value="all">All cards</option>
+            <option value="favorites">Favorites</option>
+            <option value="hacked">Hacked</option>
+            <option value="active">Not hacked</option>
+            <option value="deleted">Deleted (restore)</option>
+        </select>
+        <label for="sort-select">Sort:</label>
+        <select id="sort-select">
+            <option value="default">Default order</option>
+            <option value="title-asc">Title A–Z</option>
+            <option value="title-desc">Title Z–A</option>
+            <option value="newest">Newest first</option>
+            <option value="favorites">Favorites first</option>
+            <option value="hacked">Hacked first</option>
+        </select>
+        <span id="card-count" role="status"></span>
+    </div>
 
-    <div id="terminal"><p>> God Mode 6.0 (Omniscient) 已載入 240+ 個隱藏程序...</p></div>
+    <section id="stats-panel" aria-label="Statistics">
+        <div class="stat-grid">
+            <span>Actions executed: <b id="stat-actions">0</b></span>
+            <span>Commands run: <b id="stat-commands">0</b></span>
+            <span>Cards: <b id="stat-cards">0</b></span>
+            <span>Hacked: <b id="stat-hacked">0</b></span>
+            <span>Favorites: <b id="stat-favs">0</b></span>
+            <span>Deleted: <b id="stat-deleted">0</b></span>
+            <span>Session uptime: <b id="stat-uptime">0s</b></span>
+            <button class="btn" id="x-reset-cards">Reset Cards</button>
+        </div>
+    </section>
+
+    <main class="container" id="grid-container" aria-label="NODE cards"></main>
+    <div id="sentinel" aria-hidden="true"></div>
+    <div id="load-more-wrap"><button class="btn" id="x-loadmore">&#10133; Load More Nodes</button></div>
+
+    <div id="toast-stack" aria-live="polite"></div>
+    <div id="terminal" role="log" aria-label="Terminal log"><p>&gt; God Mode 6.0 (The Omniscient) loaded. Type 'help' in the command box or press ? for help.</p></div>
 
     <script>
-        const S = id => document.getElementById(id);
+    'use strict';
+    const S = id => document.getElementById(id);
+    const store = {
+        get(k, fallback) { try { const v = localStorage.getItem(k); return v === null ? fallback : JSON.parse(v); } catch (e) { return fallback; } },
+        set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage unavailable */ } }
+    };
+    const randomHex = () => '#' + Math.floor(Math.random() * 0x1000000).toString(16).padStart(6, '0');
+    const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
-        // ---------------------------------------------------------
-        // [NEW] 免責聲明 Modal — 必須同意才能進入
-        // ---------------------------------------------------------
-        (() => {
-            const overlay = S('disclaimer-overlay');
-            if (!overlay) return;
-            const DISCLAIMER_KEY = 'godmode_disclaimer_accepted_v1';
-            try {
-                if (localStorage.getItem(DISCLAIMER_KEY) === '1') {
-                    overlay.remove();
-                    document.body.classList.remove('disclaimer-locked');
-                    return;
-                }
-            } catch (e) { /* localStorage 不可用時仍顯示 Modal */ }
-
-            S('disclaimer-accept').onclick = () => {
-                try { localStorage.setItem(DISCLAIMER_KEY, '1'); } catch (e) {}
-                overlay.style.animation = 'disclaimerFade 0.3s ease-in reverse';
-                setTimeout(() => {
-                    overlay.remove();
-                    document.body.classList.remove('disclaimer-locked');
-                }, 280);
-            };
-            S('disclaimer-reject').onclick = () => {
-                window.location.href = 'about:blank';
-            };
-        })();
-
-        const term = S('terminal');
-        const termLog = (msg) => {
-            const p = document.createElement('p');
-            const time = new Date().toLocaleTimeString('en-US', {hour12:false, fractionalSecondDigits:3});
-            p.innerText = `[${time}] ${msg}`; term.appendChild(p); term.scrollTop = term.scrollHeight;
-        };
-        const log = msg => { const t=document.createElement('div'); t.className='toast'; t.innerText=msg; document.body.appendChild(t); setTimeout(()=>t.remove(), 3000); termLog(`TOAST: ${msg}`); };
-        
-        let cardsData = Array.from({length: 16}, (_, i) => ({ id: i, title: `NODE//${Math.random().toString(16).substr(2, 6).toUpperCase()}`, desc: `加密區塊 0x${(i*999).toString(16)}...` }));
-
-        // ---------------------------------------------------------
-        // 5.0 舊有動畫庫 (未刪減)
-        // ---------------------------------------------------------
-        const styleSheet = S('dynamic-styles'); let cssString = '';
-        const animNames = ['bounce', 'pulse', 'wobble', 'jello', 'flash', 'rubberBand', 'swing', 'tada', 'heartBeat', 'spin3d', 'skewY', 'blurInOut', 'hueShift', 'dropShadowPulse'];
-        cssString += `@keyframes bounce { 0%, 100% {transform: translateY(0)} 50% {transform: translateY(-20px)} } @keyframes pulse { 0% {transform: scale(1)} 50% {transform: scale(1.1)} 100% {transform: scale(1)} } @keyframes wobble { 0% {transform: translateX(0%) rotate(0deg)} 15% {transform: translateX(-15px) rotate(-5deg)} 30% {transform: translateX(10px) rotate(3deg)} 45% {transform: translateX(-10px) rotate(-3deg)} 60% {transform: translateX(5px) rotate(2deg)} 75% {transform: translateX(-5px) rotate(-1deg)} 100% {transform: translateX(0%) rotate(0deg)} } @keyframes jello { 0%, 11.1%, 100% {transform: translate3d(0,0,0)} 22.2% {transform: skewX(-12.5deg) skewY(-12.5deg)} 33.3% {transform: skewX(6.25deg) skewY(6.25deg)} 44.4% {transform: skewX(-3.125deg) skewY(-3.125deg)} 55.5% {transform: skewX(1.5625deg) skewY(1.5625deg)} 66.6% {transform: skewX(-0.78125deg) skewY(-0.78125deg)} 77.7% {transform: skewX(0.390625deg) skewY(0.390625deg)} 88.8% {transform: skewX(-0.1953125deg) skewY(-0.1953125deg)} } @keyframes spin3d { 100% { transform: rotate3d(1, 1, 1, 360deg); } } @keyframes hueShift { 0% { filter: hue-rotate(0deg); } 100% { filter: hue-rotate(360deg); } } @keyframes flash { 0%, 50%, 100% { opacity: 1; } 25%, 75% { opacity: 0; } } @keyframes rubberBand { 0% { transform: scale3d(1,1,1); } 30% { transform: scale3d(1.25,0.75,1); } 40% { transform: scale3d(0.75,1.25,1); } 60% { transform: scale3d(1.15,0.85,1); } 100% { transform: scale3d(1,1,1); } } @keyframes swing { 20% { transform: rotate(15deg); } 40% { transform: rotate(-10deg); } 60% { transform: rotate(5deg); } 80% { transform: rotate(-5deg); } 100% { transform: rotate(0deg); } } @keyframes tada { 0% { transform: scale3d(1,1,1); } 10%, 20% { transform: scale3d(0.9,0.9,0.9) rotate(-3deg); } 30%, 50%, 70%, 90% { transform: scale3d(1.1,1.1,1.1) rotate(3deg); } 40%, 60%, 80% { transform: scale3d(1.1,1.1,1.1) rotate(-3deg); } 100% { transform: scale3d(1,1,1); } } @keyframes heartBeat { 0%, 100% { transform: scale(1); } 14% { transform: scale(1.3); } 28% { transform: scale(1); } 42% { transform: scale(1.3); } 70% { transform: scale(1); } } @keyframes skewY { 0%, 100% { transform: skewY(0deg); } 50% { transform: skewY(10deg); } } @keyframes blurInOut { 0%, 100% { filter: blur(0); } 50% { filter: blur(5px); } } @keyframes dropShadowPulse { 0%, 100% { filter: drop-shadow(0 0 2px var(--primary)); } 50% { filter: drop-shadow(0 0 15px var(--secondary)); } } `;
-        animNames.forEach(name => { cssString += `.eff-${name} { animation: ${name} 1s infinite; } `; });
-        styleSheet.innerHTML = cssString;
-
-        // ---------------------------------------------------------
-        // [NEW: 151-200] 動態生成 50 種超量級濾鏡 (Hyper-Filters)
-        // ---------------------------------------------------------
-        const hyperSheet = S('hyper-styles'); let hyperCss = '';
-        for(let i=1; i<=50; i++) {
-            const hRot = Math.floor(Math.random()*360); const blur = Math.floor(Math.random()*10); const contrast = 100 + Math.floor(Math.random()*200);
-            hyperCss += `.hf-${i} { filter: hue-rotate(${hRot}deg) blur(${blur}px) contrast(${contrast}%); mix-blend-mode: ${['normal', 'multiply', 'screen', 'overlay', 'difference', 'exclusion'][Math.floor(Math.random()*6)]}; transition: 0.5s; }\n`;
+    /* ---------------- Terminal, toasts, stats ---------------- */
+    const term = S('terminal');
+    function termLog(msg) {
+        const p = document.createElement('p');
+        const time = new Date().toLocaleTimeString('en-US', { hour12: false, fractionalSecondDigits: 3 });
+        p.textContent = '[' + time + '] ' + msg;
+        term.appendChild(p);
+        while (term.children.length > 300) term.removeChild(term.firstChild);
+        term.scrollTop = term.scrollHeight;
+    }
+    function toast(msg, actionLabel, actionFn) {
+        const stack = S('toast-stack');
+        while (stack.children.length >= 4) stack.removeChild(stack.firstChild);
+        const t = document.createElement('div');
+        t.className = 'toast';
+        const span = document.createElement('span');
+        span.textContent = msg;
+        t.appendChild(span);
+        if (actionLabel && actionFn) {
+            const b = document.createElement('button');
+            b.type = 'button'; b.textContent = actionLabel;
+            b.onclick = () => { actionFn(); t.remove(); };
+            t.appendChild(b);
         }
-        hyperSheet.innerHTML = hyperCss; termLog("注入 50 種 Hyper-Filters 成功。");
+        stack.appendChild(t);
+        setTimeout(() => t.remove(), actionLabel ? 8000 : 3500);
+        termLog('TOAST: ' + msg);
+    }
+    const stats = {
+        actions: store.get('godmode_actions_v2', 0),
+        commands: store.get('godmode_commands_v2', 0)
+    };
+    function countAction() { stats.actions++; store.set('godmode_actions_v2', stats.actions); renderStats(); }
+    function countCommand() { stats.commands++; store.set('godmode_commands_v2', stats.commands); renderStats(); }
+    function renderStats() {
+        S('stat-actions').textContent = stats.actions;
+        S('stat-commands').textContent = stats.commands;
+        S('stat-cards').textContent = cardsData.length;
+        S('stat-hacked').textContent = cardsData.filter(c => c.hacked && !c.deleted).length;
+        S('stat-favs').textContent = cardsData.filter(c => c.favorite && !c.deleted).length;
+        S('stat-deleted').textContent = cardsData.filter(c => c.deleted).length;
+        S('stat-uptime').textContent = uptime + 's';
+    }
+    function setPressed(btn, on, labelOn, labelOff) {
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        if (labelOn && labelOff) btn.textContent = on ? labelOn : labelOff;
+    }
+    async function copyText(text, successMsg) {
+        try {
+            if (!navigator.clipboard || !navigator.clipboard.writeText) throw new Error('Clipboard API unavailable');
+            await navigator.clipboard.writeText(text);
+            toast(successMsg);
+            return true;
+        } catch (e) {
+            termLog('Clipboard copy failed (' + e.message + '). Value: ' + text);
+            toast('Copy blocked by browser — value written to terminal log.');
+            return false;
+        }
+    }
+    function download(filename, content, type) {
+        const blob = new Blob([content], { type: type || 'text/plain' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = filename;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+    }
 
-        // ---------------------------------------------------------
-        // 5.0 核心監控 (未刪減)
-        // ---------------------------------------------------------
-        S('hw-info').innerText = `💻 CPU: ${navigator.hardwareConcurrency || '?'}核`;
-        setInterval(() => { if(performance.memory) S('mem-info').innerText = `🧠 RAM: ${(performance.memory.usedJSHeapSize/1048576).toFixed(1)}MB`; }, 1000);
-        if(navigator.connection) { const u = () => S('net-info').innerText = `📶 網速: ${navigator.connection.downlink}Mbps`; navigator.connection.addEventListener('change', u); u(); }
-        if(navigator.getBattery) navigator.getBattery().then(b => { const u = ()=> S('bat-info').innerText = `🔋 電量: ${Math.round(b.level*100)}%`; b.onlevelchange=u; u(); });
-        let clicks=0; document.addEventListener('click', ()=>clicks++); setInterval(()=>{ S('apm-info').innerText=`🖱️ APM: ${clicks*60}`; clicks=0; }, 1000);
-        if(navigator.requestMIDIAccess) navigator.requestMIDIAccess().then(()=>S('midi-info').innerText='🎹 MIDI: 就緒').catch(()=>{});
-        window.addEventListener("gamepadconnected", e => { S('gamepad-info').innerText=`🎮 搖桿: ${e.gamepad.id.substring(0,8)}`; });
+    /* ---------------- Disclaimer ---------------- */
+    (() => {
+        const overlay = S('disclaimer-overlay');
+        const KEY = 'godmode_disclaimer_accepted_v1';
+        if (store.get(KEY, null) === 1 || (() => { try { return localStorage.getItem(KEY) === '1'; } catch (e) { return false; } })()) {
+            overlay.remove();
+            document.body.classList.remove('modal-locked');
+            return;
+        }
+        S('disclaimer-accept').focus();
+        S('disclaimer-accept').onclick = () => {
+            try { localStorage.setItem(KEY, '1'); } catch (e) { /* ignore */ }
+            overlay.style.animation = 'fadeIn 0.3s ease-in reverse';
+            setTimeout(() => { overlay.remove(); document.body.classList.remove('modal-locked'); }, 280);
+            termLog('Disclaimer accepted. Welcome, Omniscient One.');
+        };
+        S('disclaimer-reject').onclick = () => {
+            S('disclaimer-body').innerHTML = '<p>You declined the disclaimer, so God Mode stays locked.</p><p>You may close this tab, or reconsider below.</p>';
+            const actions = document.querySelector('#disclaimer-overlay .modal-actions');
+            actions.innerHTML = '';
+            const back = document.createElement('button');
+            back.className = 'btn'; back.textContent = 'Reconsider';
+            back.onclick = () => location.reload();
+            actions.appendChild(back);
+            termLog('Disclaimer declined by visitor.');
+        };
+    })();
 
-        let uptime = 0, idleTime = 0, mouseX = 0, mouseY = 0;
-        setInterval(() => {
-            uptime++; idleTime++;
-            S('sys-uptime').innerText = `⏱️ 運行: ${uptime}s`; S('sys-idle').innerText = `💤 閒置: ${idleTime}s`; S('sys-clock').innerText = `🕒 ${new Date().toLocaleTimeString()}`;
-            if(idleTime > 15) document.title = ["Wake up, Neo...", "God Mode 6.0", "SYS_IDLE"][Math.floor(Math.random()*3)]; else document.title = "God Mode 6.0: Omniscient";
-        }, 1000);
-        document.addEventListener('mousemove', e => { idleTime = 0; mouseX=e.clientX; mouseY=e.clientY; S('sys-mouse').innerText = `📍 X:${mouseX} Y:${mouseY}`; });
-        document.addEventListener('keydown', e => { idleTime = 0; S('sys-keys').innerText = `⌨️ 鍵盤: ${e.key}`; });
-        S('sys-screen').innerText = `📺 螢幕: ${window.screen.width}x${window.screen.height}`;
-        if(screen.orientation) { const so=()=>S('sys-orient').innerText=`🔄 方向: ${screen.orientation.type.split('-')[0]}`; screen.orientation.onchange=so; so(); }
-        let lastScrollY = window.scrollY, scrollTimeout;
-        window.addEventListener('scroll', () => { idleTime = 0; S('sys-scroll').innerText = `📜 滾速: ${Math.abs(window.scrollY - lastScrollY)}px/f`; lastScrollY = window.scrollY; S('scroll-progress').style.width = `${(window.scrollY / (document.body.scrollHeight - window.innerHeight)) * 100}%`; clearTimeout(scrollTimeout); scrollTimeout = setTimeout(()=>S('sys-scroll').innerText = `📜 滾速: 0px/s`, 100); });
+    /* ---------------- Generated animation + hyper-filter styles ---------------- */
+    const animNames = ['bounce', 'pulse', 'wobble', 'jello', 'flash', 'rubberBand', 'swing', 'tada', 'heartBeat', 'spin3d', 'skewY', 'blurInOut', 'hueShift', 'dropShadowPulse'];
+    (() => {
+        let css = '@keyframes bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-20px)}}'
+            + '@keyframes pulse{0%{transform:scale(1)}50%{transform:scale(1.1)}100%{transform:scale(1)}}'
+            + '@keyframes wobble{0%{transform:translateX(0) rotate(0)}15%{transform:translateX(-15px) rotate(-5deg)}30%{transform:translateX(10px) rotate(3deg)}45%{transform:translateX(-10px) rotate(-3deg)}60%{transform:translateX(5px) rotate(2deg)}75%{transform:translateX(-5px) rotate(-1deg)}100%{transform:translateX(0) rotate(0)}}'
+            + '@keyframes jello{0%,11.1%,100%{transform:translate3d(0,0,0)}22.2%{transform:skewX(-12.5deg) skewY(-12.5deg)}33.3%{transform:skewX(6.25deg) skewY(6.25deg)}44.4%{transform:skewX(-3.125deg) skewY(-3.125deg)}55.5%{transform:skewX(1.5625deg) skewY(1.5625deg)}66.6%{transform:skewX(-0.78125deg) skewY(-0.78125deg)}77.7%{transform:skewX(0.390625deg) skewY(0.390625deg)}88.8%{transform:skewX(-0.1953125deg) skewY(-0.1953125deg)}}'
+            + '@keyframes spin3d{100%{transform:rotate3d(1,1,1,360deg)}}'
+            + '@keyframes hueShift{0%{filter:hue-rotate(0deg)}100%{filter:hue-rotate(360deg)}}'
+            + '@keyframes flash{0%,50%,100%{opacity:1}25%,75%{opacity:0}}'
+            + '@keyframes rubberBand{0%{transform:scale3d(1,1,1)}30%{transform:scale3d(1.25,0.75,1)}40%{transform:scale3d(0.75,1.25,1)}60%{transform:scale3d(1.15,0.85,1)}100%{transform:scale3d(1,1,1)}}'
+            + '@keyframes swing{20%{transform:rotate(15deg)}40%{transform:rotate(-10deg)}60%{transform:rotate(5deg)}80%{transform:rotate(-5deg)}100%{transform:rotate(0)}}'
+            + '@keyframes tada{0%{transform:scale3d(1,1,1)}10%,20%{transform:scale3d(0.9,0.9,0.9) rotate(-3deg)}30%,50%,70%,90%{transform:scale3d(1.1,1.1,1.1) rotate(3deg)}40%,60%,80%{transform:scale3d(1.1,1.1,1.1) rotate(-3deg)}100%{transform:scale3d(1,1,1)}}'
+            + '@keyframes heartBeat{0%,100%{transform:scale(1)}14%{transform:scale(1.3)}28%{transform:scale(1)}42%{transform:scale(1.3)}70%{transform:scale(1)}}'
+            + '@keyframes skewY{0%,100%{transform:skewY(0)}50%{transform:skewY(10deg)}}'
+            + '@keyframes blurInOut{0%,100%{filter:blur(0)}50%{filter:blur(5px)}}'
+            + '@keyframes dropShadowPulse{0%,100%{filter:drop-shadow(0 0 2px var(--primary))}50%{filter:drop-shadow(0 0 15px var(--secondary))}}';
+        animNames.forEach(n => { css += '.eff-' + n + '{animation:' + n + ' 1s infinite}'; });
+        S('dynamic-styles').textContent = css;
 
-        // ---------------------------------------------------------
-        // [NEW: 101-150] Web Audio API Synth Engine (50 種聲學配置)
-        // ---------------------------------------------------------
-        const AudioContext = window.AudioContext || window.webkitAudioContext;
-        let audioCtx, synthEnabled = false;
-        const initAudio = () => { if(!audioCtx) { audioCtx = new AudioContext(); synthEnabled = true; S('sys-audio').innerText = "🔊 Synth: 啟動"; S('sys-audio').style.color = "#0f0"; termLog("Web Audio API Initialized."); } };
-        document.addEventListener('click', () => { if(synthEnabled) playRandomTone(); }, {once: true}); // Unlock audio
-        
-        const playRandomTone = () => {
-            if(!synthEnabled || !audioCtx) return;
-            const osc = audioCtx.createOscillator(); const gain = audioCtx.createGain();
-            osc.type = ['sine', 'square', 'sawtooth', 'triangle'][Math.floor(Math.random()*4)];
-            // [101-150] 50種頻率陣列對應
-            const freqs = [110, 123, 130, 146, 164, 174, 196, 220, 246, 261, 293, 329, 349, 392, 440, 493, 523, 587, 659, 698, 783, 880, 987, 1046, 1174]; // 簡化展示頻率集
-            osc.frequency.setValueAtTime(freqs[Math.floor(Math.random()*freqs.length)], audioCtx.currentTime);
-            gain.gain.setValueAtTime(0.05, audioCtx.currentTime); gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.5);
+        let hyper = '';
+        const blends = ['normal', 'multiply', 'screen', 'overlay', 'difference', 'exclusion'];
+        for (let i = 1; i <= 50; i++) {
+            hyper += '.hf-' + i + '{filter:hue-rotate(' + Math.floor(Math.random() * 360) + 'deg) blur('
+                + Math.floor(Math.random() * 6) + 'px) contrast(' + (100 + Math.floor(Math.random() * 200))
+                + '%);mix-blend-mode:' + blends[Math.floor(Math.random() * blends.length)] + ';transition:0.5s}\n';
+        }
+        S('hyper-styles').textContent = hyper;
+        termLog('Injected 50 hyper-filters and ' + animNames.length + ' animation classes.');
+    })();
+
+    /* ---------------- Themes + performance mode ---------------- */
+    const themes = [
+        { name: 'Cyber', primary: '#00ffff', secondary: '#ff00ff', bg: '#050510' },
+        { name: 'Matrix', primary: '#00ff41', secondary: '#008f11', bg: '#000d02' },
+        { name: 'Sunset', primary: '#ff9e00', secondary: '#ff2e88', bg: '#14060f' },
+        { name: 'Ice', primary: '#7dd3fc', secondary: '#e0f2fe', bg: '#04121f' },
+        { name: 'Royal', primary: '#c084fc', secondary: '#facc15', bg: '#12071f' }
+    ];
+    let themeIndex = clamp(store.get('godmode_theme_v2', 0) || 0, 0, themes.length - 1);
+    function applyTheme(idx, announce) {
+        themeIndex = ((idx % themes.length) + themes.length) % themes.length;
+        const t = themes[themeIndex];
+        document.documentElement.style.setProperty('--primary', t.primary);
+        document.documentElement.style.setProperty('--secondary', t.secondary);
+        document.documentElement.style.setProperty('--bg-color', t.bg);
+        store.set('godmode_theme_v2', themeIndex);
+        S('x-theme').textContent = '\u{1F3A8} Theme: ' + t.name;
+        if (announce) toast('Theme: ' + t.name);
+        termLog('Theme applied: ' + t.name);
+    }
+    let perfMode = store.get('godmode_perf_v2', null);
+    if (perfMode === null) perfMode = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    function applyPerf(on, announce) {
+        perfMode = !!on;
+        document.body.classList.toggle('perf-mode', perfMode);
+        setPressed(S('x-perf'), perfMode, '\u{1F422} Perf: On', '\u{1F422} Perf Mode');
+        store.set('godmode_perf_v2', perfMode);
+        if (announce) toast(perfMode ? 'Performance / reduced-motion mode ON — background engines paused.' : 'Performance mode OFF — full chaos restored.');
+        termLog('Perf mode ' + (perfMode ? 'ON' : 'OFF'));
+    }
+
+    /* ---------------- NODE cards: model, persistence, rendering ---------------- */
+    const CARD_KEY = 'godmode_cards_v2';
+    const MAX_CARDS = 240;
+    let nextCardId = 0;
+    function makeCard() {
+        const id = nextCardId++;
+        return {
+            id: id,
+            title: 'NODE//' + Math.random().toString(16).slice(2, 8).toUpperCase().padEnd(6, '0'),
+            desc: 'Encrypted block 0x' + (id * 999).toString(16) + ' — sector ' + (id % 64) + ', clearance level ' + (1 + (id % 9)) + '.',
+            hacked: false, deleted: false, favorite: false, created: Date.now() + id
+        };
+    }
+    let cardsData = store.get(CARD_KEY, null);
+    if (!Array.isArray(cardsData) || cardsData.length === 0 || !cardsData.every(c => c && typeof c.title === 'string')) {
+        cardsData = Array.from({ length: 16 }, makeCard);
+    } else {
+        nextCardId = cardsData.reduce((m, c) => Math.max(m, (c.id || 0) + 1), 0);
+    }
+    function saveCards() { store.set(CARD_KEY, cardsData.slice(0, MAX_CARDS)); }
+    const undoStack = [];
+    const container = S('grid-container');
+    let miniGraphCanvases = [];
+
+    function visibleCards() {
+        const q = S('mega-search').value.trim().toLowerCase();
+        const filter = S('filter-select').value;
+        const sort = S('sort-select').value;
+        let list = cardsData.filter(c => {
+            if (filter === 'deleted') { if (!c.deleted) return false; }
+            else if (c.deleted) return false;
+            if (filter === 'favorites' && !c.favorite) return false;
+            if (filter === 'hacked' && !c.hacked) return false;
+            if (filter === 'active' && c.hacked) return false;
+            if (q && !(c.title.toLowerCase().includes(q) || c.desc.toLowerCase().includes(q))) return false;
+            return true;
+        });
+        const by = {
+            'title-asc': (a, b) => a.title.localeCompare(b.title),
+            'title-desc': (a, b) => b.title.localeCompare(a.title),
+            'newest': (a, b) => b.created - a.created,
+            'favorites': (a, b) => (b.favorite - a.favorite) || (a.id - b.id),
+            'hacked': (a, b) => (b.hacked - a.hacked) || (a.id - b.id)
+        }[sort];
+        if (by) list = list.slice().sort(by);
+        return list;
+    }
+    function buildCard(data) {
+        const card = document.createElement('article');
+        card.className = 'card' + (data.hacked ? ' hacked' : '') + (data.deleted ? ' deleted' : '');
+        card.dataset.cardId = data.id;
+        const img = document.createElement('img');
+        img.src = 'https://picsum.photos/seed/godmode' + data.id + '/400/200';
+        img.alt = 'Procedural image for ' + data.title;
+        img.loading = 'lazy';
+        img.onerror = () => { img.removeAttribute('src'); img.alt = 'Image unavailable for ' + data.title; };
+        const h = document.createElement('h2'); h.textContent = data.title;
+        const p = document.createElement('p');
+        p.textContent = data.hacked ? 'Decoded successfully. Payload: OMNISCIENT_' + data.id + '.' : data.desc;
+        const actions = document.createElement('div'); actions.className = 'card-actions';
+        const hackBtn = document.createElement('button');
+        hackBtn.className = 'btn cmd-hack'; hackBtn.type = 'button';
+        hackBtn.textContent = data.hacked ? 'Unlocked [Re-lock]' : 'Hack';
+        hackBtn.setAttribute('aria-pressed', data.hacked ? 'true' : 'false');
+        hackBtn.setAttribute('aria-label', (data.hacked ? 'Re-lock ' : 'Hack ') + data.title);
+        if (data.hacked) { hackBtn.style.color = '#0f0'; hackBtn.style.borderColor = '#0f0'; }
+        hackBtn.onclick = () => {
+            undoStack.push({ type: 'hack', id: data.id, prev: data.hacked });
+            data.hacked = !data.hacked;
+            saveCards(); renderCards(); countAction();
+            toast(data.hacked ? 'Hacked ' + data.title : 'Re-locked ' + data.title);
+            playRandomTone();
+        };
+        const favBtn = document.createElement('button');
+        favBtn.className = 'btn fav-btn'; favBtn.type = 'button';
+        favBtn.textContent = data.favorite ? '\u2605 Favorited' : '\u2606 Favorite';
+        favBtn.setAttribute('aria-pressed', data.favorite ? 'true' : 'false');
+        favBtn.setAttribute('aria-label', 'Toggle favorite for ' + data.title);
+        favBtn.onclick = () => {
+            data.favorite = !data.favorite;
+            saveCards(); renderCards(); countAction();
+            toast(data.favorite ? 'Favorited ' + data.title : 'Removed favorite ' + data.title);
+        };
+        const delBtn = document.createElement('button');
+        delBtn.className = 'btn cmd-del'; delBtn.type = 'button';
+        delBtn.textContent = data.deleted ? 'Restore' : 'Delete';
+        delBtn.setAttribute('aria-label', (data.deleted ? 'Restore ' : 'Delete ') + data.title);
+        delBtn.onclick = () => {
+            undoStack.push({ type: 'delete', id: data.id, prev: data.deleted });
+            data.deleted = !data.deleted;
+            saveCards(); renderCards(); countAction();
+            if (data.deleted) toast('Deleted ' + data.title, 'Undo', undoLast);
+            else toast('Restored ' + data.title);
+        };
+        actions.append(hackBtn, favBtn, delBtn);
+        const cvs = document.createElement('canvas');
+        cvs.width = 250; cvs.height = 20; cvs.className = 'mini-graph';
+        cvs.setAttribute('aria-hidden', 'true');
+        card.append(img, h, p, actions, cvs);
+        card.addEventListener('mousemove', e => {
+            if (perfMode || container.classList.contains('zero-g')) return;
+            const r = card.getBoundingClientRect();
+            const x = e.clientX - r.left - r.width / 2;
+            const y = e.clientY - r.top - r.height / 2;
+            card.style.transform = 'perspective(1000px) rotateX(' + (-y / 12) + 'deg) rotateY(' + (x / 12) + 'deg) scale3d(1.03,1.03,1.03)';
+        });
+        card.addEventListener('mouseleave', () => { card.style.transform = ''; });
+        if (garbleOn) garbleElement(h), garbleElement(p);
+        return card;
+    }
+    function renderCards() {
+        const list = visibleCards();
+        container.innerHTML = '';
+        miniGraphCanvases = [];
+        if (list.length === 0) {
+            const empty = document.createElement('div');
+            empty.className = 'empty-msg';
+            empty.textContent = 'No NODE cards match. Clear the search or change the filter.';
+            container.appendChild(empty);
+        } else {
+            const frag = document.createDocumentFragment();
+            list.forEach(data => {
+                const el = buildCard(data);
+                frag.appendChild(el);
+                const cvs = el.querySelector('.mini-graph');
+                if (cvs) miniGraphCanvases.push(cvs);
+            });
+            container.appendChild(frag);
+        }
+        if (chaosOn) applyChaosClasses();
+        S('card-count').textContent = 'Showing ' + list.length + ' of ' + cardsData.filter(c => !c.deleted).length + ' active cards (' + cardsData.length + ' total)';
+        renderStats();
+    }
+    function addNodes(n, source) {
+        if (cardsData.length >= MAX_CARDS) { toast('Card limit reached (' + MAX_CARDS + '). Reset cards to start over.'); return []; }
+        const fresh = [];
+        for (let i = 0; i < n && cardsData.length < MAX_CARDS; i++) { const c = makeCard(); cardsData.push(c); fresh.push(c); }
+        saveCards();
+        const plainView = !S('mega-search').value.trim() && S('filter-select').value === 'all' && S('sort-select').value === 'default';
+        if (plainView) {
+            fresh.forEach(data => {
+                const el = buildCard(data);
+                container.appendChild(el);
+                const cvs = el.querySelector('.mini-graph');
+                if (cvs) miniGraphCanvases.push(cvs);
+            });
+            S('card-count').textContent = 'Showing ' + container.querySelectorAll('.card').length + ' of ' + cardsData.filter(c => !c.deleted).length + ' active cards (' + cardsData.length + ' total)';
+            renderStats();
+        } else {
+            renderCards();
+        }
+        termLog('Added ' + fresh.length + ' NODE card(s) via ' + source + '. Total: ' + cardsData.length);
+        return fresh;
+    }
+    function undoLast() {
+        const last = undoStack.pop();
+        if (!last) { toast('Nothing to undo.'); return; }
+        const card = cardsData.find(c => c.id === last.id);
+        if (!card) { toast('That card no longer exists.'); return; }
+        if (last.type === 'delete') card.deleted = last.prev;
+        if (last.type === 'hack') card.hacked = last.prev;
+        saveCards(); renderCards(); countAction();
+        toast('Undid ' + last.type + ' on ' + card.title);
+    }
+    /* One shared mini-graph timer for all cards (no per-card timer leaks). */
+    setInterval(() => {
+        if (perfMode || document.hidden) return;
+        miniGraphCanvases.slice(0, 60).forEach(cvs => {
+            if (!cvs.isConnected) return;
+            const ctx = cvs.getContext('2d');
+            ctx.clearRect(0, 0, 250, 20);
+            ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--primary') || 'cyan';
+            for (let i = 0; i < 50; i++) ctx.fillRect(i * 5, 20 - Math.random() * 20, 4, 20);
+        });
+    }, 180);
+
+    /* ---------------- HUD telemetry ---------------- */
+    let uptime = 0, idleTime = 0, mouseX = 0, mouseY = 0;
+    S('hw-info').textContent = '\u{1F4BB} CPU: ' + (navigator.hardwareConcurrency ? navigator.hardwareConcurrency + ' cores' : 'n/a (unsupported)');
+    function updateRam() {
+        S('mem-info').textContent = (performance && performance.memory)
+            ? '\u{1F9E0} RAM: ' + (performance.memory.usedJSHeapSize / 1048576).toFixed(1) + 'MB'
+            : '\u{1F9E0} RAM: n/a (unsupported)';
+    }
+    updateRam(); setInterval(updateRam, 2000);
+    if (navigator.connection) {
+        const updNet = () => {
+            const c = navigator.connection;
+            S('net-info').textContent = '\u{1F4F6} Network: ' + (c.effectiveType || '?') + (typeof c.downlink === 'number' ? ' ~' + c.downlink + 'Mbps' : '');
+        };
+        navigator.connection.addEventListener('change', updNet); updNet();
+    } else {
+        S('net-info').textContent = '\u{1F4F6} Network: n/a (unsupported)';
+    }
+    if (navigator.getBattery) {
+        navigator.getBattery().then(b => {
+            const upd = () => { S('bat-info').textContent = '\u{1F50B} Battery: ' + Math.round(b.level * 100) + '%' + (b.charging ? ' (charging)' : ''); };
+            b.addEventListener('levelchange', upd); b.addEventListener('chargingchange', upd); upd();
+        }).catch(() => { S('bat-info').textContent = '\u{1F50B} Battery: n/a (blocked)'; });
+    } else {
+        S('bat-info').textContent = '\u{1F50B} Battery: n/a (unsupported)';
+    }
+    const clickTimes = [];
+    document.addEventListener('click', () => { clickTimes.push(Date.now()); });
+    setInterval(() => {
+        const cutoff = Date.now() - 60000;
+        while (clickTimes.length && clickTimes[0] < cutoff) clickTimes.shift();
+        S('apm-info').textContent = '\u{1F5B1}\uFE0F APM: ' + clickTimes.length;
+    }, 1000);
+    if (navigator.requestMIDIAccess) {
+        navigator.requestMIDIAccess().then(access => {
+            const upd = () => { S('midi-info').textContent = '\u{1F3B9} MIDI: ready (' + access.inputs.size + ' input' + (access.inputs.size === 1 ? '' : 's') + ')'; };
+            access.onstatechange = upd; upd();
+        }).catch(() => { S('midi-info').textContent = '\u{1F3B9} MIDI: denied/unavailable'; });
+    } else {
+        S('midi-info').textContent = '\u{1F3B9} MIDI: n/a (unsupported)';
+    }
+    function updateGamepad() {
+        let label = 'none';
+        try {
+            const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+            for (const p of pads) if (p && p.connected) { label = p.id.slice(0, 24); break; }
+        } catch (e) { label = 'n/a'; }
+        S('gamepad-info').textContent = '\u{1F3AE} Gamepad: ' + label;
+    }
+    window.addEventListener('gamepadconnected', e => { toast('Gamepad connected: ' + e.gamepad.id.slice(0, 40)); updateGamepad(); });
+    window.addEventListener('gamepaddisconnected', updateGamepad);
+    updateGamepad(); setInterval(updateGamepad, 3000);
+
+    setInterval(() => {
+        uptime++; idleTime++;
+        S('sys-uptime').textContent = '\u23F1\uFE0F Uptime: ' + uptime + 's';
+        S('sys-idle').textContent = '\u{1F4A4} Idle: ' + idleTime + 's';
+        S('sys-clock').textContent = '\u{1F551} ' + new Date().toLocaleTimeString('en-US', { hour12: false });
+        document.title = idleTime > 15 ? ['Wake up, Neo...', 'God Mode 6.0', 'SYS_IDLE'][uptime % 3] : 'God Mode 6.0: The Omniscient';
+        if (S('stats-panel').classList.contains('open')) renderStats();
+    }, 1000);
+    document.addEventListener('mousemove', e => {
+        idleTime = 0; mouseX = e.clientX; mouseY = e.clientY;
+        S('sys-mouse').textContent = '\u{1F4CD} X:' + mouseX + ' Y:' + mouseY;
+    });
+    document.addEventListener('keydown', e => {
+        idleTime = 0;
+        S('sys-keys').textContent = '\u2328\uFE0F Key: ' + e.key;
+    });
+    function updateScreen() { S('sys-screen').textContent = '\u{1F4FA} Screen: ' + window.screen.width + 'x' + window.screen.height + ' (window ' + window.innerWidth + 'x' + window.innerHeight + ')'; }
+    updateScreen();
+    if (screen.orientation && screen.orientation.type) {
+        const so = () => { S('sys-orient').textContent = '\u{1F504} Orientation: ' + screen.orientation.type; };
+        screen.orientation.addEventListener('change', so); so();
+    } else {
+        const so = () => { S('sys-orient').textContent = '\u{1F504} Orientation: ' + (window.innerWidth >= window.innerHeight ? 'landscape' : 'portrait'); };
+        window.addEventListener('resize', so); so();
+    }
+    let lastScrollY = window.scrollY, lastScrollT = performance.now(), scrollIdleTimer = null;
+    window.addEventListener('scroll', () => {
+        idleTime = 0;
+        const now = performance.now();
+        const dt = Math.max(1, now - lastScrollT) / 1000;
+        const speed = Math.round(Math.abs(window.scrollY - lastScrollY) / dt);
+        S('sys-scroll').textContent = '\u{1F4DC} Scroll: ' + speed + 'px/s';
+        lastScrollY = window.scrollY; lastScrollT = now;
+        const denom = document.documentElement.scrollHeight - window.innerHeight;
+        S('scroll-progress').style.width = (denom > 0 ? clamp((window.scrollY / denom) * 100, 0, 100) : 0) + '%';
+        clearTimeout(scrollIdleTimer);
+        scrollIdleTimer = setTimeout(() => { S('sys-scroll').textContent = '\u{1F4DC} Scroll: 0px/s'; }, 150);
+    }, { passive: true });
+
+    /* ---------------- Synth audio (toggleable, resumable) ---------------- */
+    let audioCtx = null, synthEnabled = false;
+    function updateSynthHud() {
+        S('sys-audio').textContent = '\u{1F50A} Synth: ' + (synthEnabled ? 'on' : 'off');
+        S('sys-audio').style.color = synthEnabled ? '#0f0' : 'yellow';
+        const b = S('h-synth');
+        if (b) setPressed(b, synthEnabled, '\u{1F3B5} Synth: On', '\u{1F3B5} Synth: Off');
+    }
+    async function setSynth(on) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) { toast('Web Audio is not supported in this browser.'); return; }
+        try {
+            if (on) {
+                if (!audioCtx) audioCtx = new AC();
+                await audioCtx.resume();
+                synthEnabled = true;
+                termLog('Web Audio synth enabled (state: ' + audioCtx.state + ').');
+                playRandomTone();
+            } else {
+                synthEnabled = false;
+                if (audioCtx) await audioCtx.suspend();
+                termLog('Web Audio synth disabled.');
+            }
+        } catch (e) {
+            synthEnabled = false;
+            toast('Audio failed to start: ' + e.message);
+        }
+        updateSynthHud();
+    }
+    function playRandomTone() {
+        if (!synthEnabled || !audioCtx || audioCtx.state !== 'running') return;
+        try {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = ['sine', 'square', 'sawtooth', 'triangle'][Math.floor(Math.random() * 4)];
+            const freqs = [110, 123, 130, 146, 164, 174, 196, 220, 246, 261, 293, 329, 349, 392, 440, 493, 523, 587, 659, 698, 783, 880, 987, 1046, 1174];
+            osc.frequency.setValueAtTime(freqs[Math.floor(Math.random() * freqs.length)], audioCtx.currentTime);
+            gain.gain.setValueAtTime(0.04, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.5);
             osc.connect(gain); gain.connect(audioCtx.destination);
             osc.start(); osc.stop(audioCtx.currentTime + 0.5);
+        } catch (e) { /* audio graph hiccup; ignore */ }
+    }
+    document.addEventListener('click', () => { if (synthEnabled) playRandomTone(); });
+
+    /* ---------------- Composable visual effects + global reset ---------------- */
+    const fx = { invert: false, blur: false, bw: false, rainbow: false, deepfry: false, pixel: false };
+    let rainbowHue = 0, rainbowTimer = null;
+    function composeFilter() {
+        const parts = [];
+        if (fx.invert) parts.push('invert(1) hue-rotate(180deg)');
+        if (fx.blur) parts.push('blur(5px)');
+        if (fx.bw) parts.push('grayscale(100%)');
+        if (fx.rainbow) parts.push('hue-rotate(' + rainbowHue + 'deg)');
+        if (fx.deepfry) parts.push('contrast(500%) saturate(500%) blur(1px)');
+        if (fx.pixel) parts.push('contrast(160%) saturate(220%)');
+        document.body.style.filter = parts.join(' ');
+        document.body.classList.toggle('eff-pixel', fx.pixel);
+    }
+    function setFx(name, on) {
+        fx[name] = !!on;
+        if (name === 'rainbow') {
+            clearInterval(rainbowTimer); rainbowTimer = null;
+            if (fx.rainbow) rainbowTimer = setInterval(() => { rainbowHue = (rainbowHue + 6) % 360; composeFilter(); }, 50);
+        }
+        composeFilter();
+        syncEffectButtons();
+    }
+    let shakeOn = false, meltOn = false, spinOn = false, ascendOn = false, gravityOn = false, chaosOn = false, garbleOn = false;
+    let discoTimer = null, zoomTimer = null, currentHf = null;
+    const garbledOriginals = new WeakMap();
+    function garbleElement(el) {
+        if (!el || garbledOriginals.has(el)) return;
+        garbledOriginals.set(el, el.textContent);
+        el.textContent = Math.random().toString(36).slice(2, 10) + ' ' + Math.random().toString(36).slice(2, 8);
+    }
+    function setGarble(on) {
+        garbleOn = !!on;
+        const targets = document.querySelectorAll('h1.glitch-text, .card h2, .card p');
+        if (garbleOn) targets.forEach(garbleElement);
+        else targets.forEach(el => { if (garbledOriginals.has(el)) { el.textContent = garbledOriginals.get(el); garbledOriginals.delete(el); } });
+        syncEffectButtons();
+    }
+    function applyChaosClasses() {
+        document.querySelectorAll('.card').forEach(card => {
+            animNames.forEach(n => card.classList.remove('eff-' + n));
+            if (chaosOn) card.classList.add('eff-' + animNames[Math.floor(Math.random() * animNames.length)]);
+        });
+    }
+    function setDisco(on) {
+        clearInterval(discoTimer); discoTimer = null;
+        if (on) {
+            discoTimer = setInterval(() => {
+                document.documentElement.style.setProperty('--primary', randomHex());
+                document.documentElement.style.setProperty('--secondary', randomHex());
+            }, 160);
+        } else {
+            applyTheme(themeIndex, false);
+        }
+        syncEffectButtons();
+    }
+    function setZoomRampage(on) {
+        clearInterval(zoomTimer); zoomTimer = null;
+        if (on) zoomTimer = setInterval(() => { document.body.style.zoom = (0.6 + Math.random() * 1.1).toFixed(2); }, 500);
+        else document.body.style.zoom = '';
+        syncEffectButtons();
+    }
+    function applyRandomHf() {
+        if (currentHf) document.body.classList.remove(currentHf);
+        currentHf = 'hf-' + (1 + Math.floor(Math.random() * 50));
+        document.body.classList.add(currentHf);
+        toast('Applied hyper-filter ' + currentHf.toUpperCase() + ' (Reset Effects clears it).');
+    }
+    function syncEffectButtons() {
+        setPressed(S('n-invert'), fx.invert); setPressed(S('n-blur'), fx.blur);
+        setPressed(S('n-bw'), fx.bw); setPressed(S('n-rainbow'), fx.rainbow);
+        setPressed(S('n-pixel'), fx.pixel); setPressed(S('n-shake'), shakeOn);
+        setPressed(S('n-gravity'), gravityOn); setPressed(S('n-chaos'), chaosOn);
+        const map = [['h-disco', !!discoTimer, '\u{1FAA9} Disco: On', '\u{1FAA9} Disco'],
+                     ['h-zoom', !!zoomTimer, '\u{1F921} Zoom Rampage: On', '\u{1F921} Zoom Rampage'],
+                     ['h-melt', meltOn, '\u{1FAE0} Melt: On', '\u{1FAE0} Melt Screen'],
+                     ['h-garble', garbleOn, '\u{1F635} Garble: On', '\u{1F635} Garble Text'],
+                     ['h-ascend', ascendOn, '\u{1F6F8} Ascend: On', '\u{1F6F8} Ascend'],
+                     ['h-deepfry', fx.deepfry, '\u{1F364} Deep-Fry: On', '\u{1F364} Deep-Fry']];
+        map.forEach(([id, on, onLabel, offLabel]) => { const b = S(id); if (b) setPressed(b, on, onLabel, offLabel); });
+    }
+    function resetEffects(announce) {
+        Object.keys(fx).forEach(k => { fx[k] = false; });
+        clearInterval(rainbowTimer); rainbowTimer = null;
+        setDisco(false); setZoomRampage(false);
+        shakeOn = meltOn = spinOn = ascendOn = gravityOn = chaosOn = false;
+        document.body.classList.remove('eff-wobble', 'eff-melt', 'eff-spin', 'eff-pixel');
+        if (currentHf) { document.body.classList.remove(currentHf); currentHf = null; }
+        document.querySelectorAll('.card').forEach(card => {
+            animNames.forEach(n => card.classList.remove('eff-' + n));
+            for (let i = 1; i <= 50; i++) card.classList.remove('hf-' + i);
+            card.style.transform = '';
+        });
+        container.classList.remove('zero-g');
+        document.body.style.transform = '';
+        document.body.style.transition = '';
+        document.body.style.zoom = '';
+        document.body.style.filter = '';
+        if (garbleOn) setGarble(false);
+        const det = S('detonator-overlay'); if (det) det.remove();
+        document.body.classList.remove('modal-locked');
+        composeFilter(); syncEffectButtons();
+        if (announce !== false) toast('All effects reset. Reality restored.');
+        termLog('All effects reset.');
+    }
+
+    /* ---------------- Background canvases ---------------- */
+    const mCanvas = S('matrix-canvas'), mCtx = mCanvas.getContext('2d');
+    const pCvs = S('particle-canvas'), pCtx = pCvs.getContext('2d');
+    const nCvs = S('neural-canvas'), nCtx = nCvs.getContext('2d');
+    let mActive = false, mTimer = null, drops = [];
+    function sizeCanvases() {
+        [mCanvas, pCvs, nCvs].forEach(c => { c.width = window.innerWidth; c.height = window.innerHeight; });
+        drops = Array.from({ length: Math.max(1, Math.floor(mCanvas.width / 16)) }, () => Math.floor(Math.random() * 40));
+        updateScreen();
+    }
+    sizeCanvases();
+    let resizeTimer = null;
+    window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(sizeCanvases, 150); });
+    function drawMatrixFrame() {
+        mCtx.fillStyle = 'rgba(0,0,0,0.1)';
+        mCtx.fillRect(0, 0, mCanvas.width, mCanvas.height);
+        mCtx.fillStyle = '#0f0'; mCtx.font = '16px monospace';
+        drops.forEach((d, i) => {
+            mCtx.fillText(String.fromCharCode(0x30A0 + Math.random() * 96), i * 16, d * 16);
+            if (d * 16 > mCanvas.height && Math.random() > 0.95) drops[i] = 0;
+            drops[i]++;
+        });
+    }
+    function setMatrix(on) {
+        mActive = !!on;
+        mCanvas.style.opacity = mActive ? '1' : '0';
+        mCanvas.style.zIndex = mActive ? '1' : '-1';
+        clearInterval(mTimer); mTimer = null;
+        if (mActive) { drawMatrixFrame(); mTimer = setInterval(() => { if (!document.hidden && !perfMode) drawMatrixFrame(); }, 50); }
+        setPressed(S('f-matrix'), mActive, '\u{1F327}\uFE0F Matrix: On', '\u{1F327}\uFE0F Matrix');
+        termLog('Matrix rain ' + (mActive ? 'ON' : 'OFF'));
+    }
+
+    let particles = [];
+    document.addEventListener('click', e => {
+        if (perfMode) return;
+        for (let i = 0; i < 15; i++) {
+            particles.push({ x: e.clientX, y: e.clientY, vx: (Math.random() - 0.5) * 10, vy: (Math.random() - 0.5) * 10, life: 1, color: 'hsl(' + Math.floor(Math.random() * 360) + ',100%,50%)' });
+        }
+        if (particles.length > 600) particles.splice(0, particles.length - 600);
+    });
+    function drawParticles() {
+        if (!perfMode && !document.hidden) {
+            pCtx.clearRect(0, 0, pCvs.width, pCvs.height);
+            particles = particles.filter(p => p.life > 0);
+            particles.forEach(p => {
+                p.x += p.vx; p.y += p.vy; p.life -= 0.02;
+                pCtx.globalAlpha = Math.max(0, p.life);
+                pCtx.fillStyle = p.color;
+                pCtx.beginPath(); pCtx.arc(p.x, p.y, 3, 0, Math.PI * 2); pCtx.fill();
+            });
+            pCtx.globalAlpha = 1;
+        }
+        requestAnimationFrame(drawParticles);
+    }
+    drawParticles();
+
+    let neuralNodes = Array.from({ length: 80 }, () => ({
+        x: Math.random() * window.innerWidth, y: Math.random() * window.innerHeight,
+        vx: (Math.random() - 0.5) * 1.6, vy: (Math.random() - 0.5) * 1.6
+    }));
+    function drawNeuralFrame() {
+        nCtx.clearRect(0, 0, nCvs.width, nCvs.height);
+        nCtx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--primary') || 'cyan';
+        nCtx.strokeStyle = 'rgba(0,255,255,0.15)'; nCtx.lineWidth = 1;
+        neuralNodes.forEach((node, i) => {
+            node.x += node.vx; node.y += node.vy;
+            if (node.x < 0 || node.x > nCvs.width) node.vx *= -1;
+            if (node.y < 0 || node.y > nCvs.height) node.vy *= -1;
+            node.x = clamp(node.x, 0, nCvs.width); node.y = clamp(node.y, 0, nCvs.height);
+            const dx = mouseX - node.x, dy = mouseY - node.y;
+            if (dx * dx + dy * dy < 22500) { node.x += dx * 0.02; node.y += dy * 0.02; }
+            nCtx.beginPath(); nCtx.arc(node.x, node.y, 2, 0, Math.PI * 2); nCtx.fill();
+            for (let j = i + 1; j < neuralNodes.length; j++) {
+                const nx = neuralNodes[j].x - node.x, ny = neuralNodes[j].y - node.y;
+                if (nx * nx + ny * ny < 10000) {
+                    nCtx.beginPath(); nCtx.moveTo(node.x, node.y); nCtx.lineTo(neuralNodes[j].x, neuralNodes[j].y); nCtx.stroke();
+                }
+            }
+        });
+    }
+    function drawNeural() {
+        if (!perfMode && !document.hidden) drawNeuralFrame();
+        requestAnimationFrame(drawNeural);
+    }
+    drawNeural();
+    termLog('Neural engine online (' + neuralNodes.length + ' nodes).');
+
+    /* ---------------- Pomodoro ---------------- */
+    const pomo = { total: 1500, left: 1500, timer: null };
+    function pomoDisplay() {
+        const m = Math.floor(pomo.left / 60), s = pomo.left % 60;
+        S('timer-info').textContent = '\u{1F345} Pomodoro: ' + String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0') + (pomo.timer ? ' (running)' : '');
+        setPressed(S('f-pomo'), !!pomo.timer, '\u{1F345} Pomodoro Pause', pomo.left < pomo.total ? '\u{1F345} Pomodoro Resume' : '\u{1F345} Pomodoro Start');
+    }
+    function pomoStop() { clearInterval(pomo.timer); pomo.timer = null; }
+    function pomoToggle() {
+        if (pomo.timer) { pomoStop(); toast('Pomodoro paused at ' + S('timer-info').textContent.replace(/.*: /, '')); }
+        else {
+            if (pomo.left <= 0) pomo.left = pomo.total;
+            pomo.timer = setInterval(() => {
+                pomo.left--;
+                if (pomo.left <= 0) {
+                    pomoStop();
+                    pomo.left = pomo.total;
+                    if (navigator.vibrate) navigator.vibrate([300, 100, 300]);
+                    toast('Pomodoro complete. Take a break, Omniscient One.');
+                    termLog('Pomodoro finished.');
+                }
+                pomoDisplay();
+            }, 1000);
+            toast('Pomodoro running.');
+        }
+        pomoDisplay();
+    }
+    function pomoReset(minutes) {
+        pomoStop();
+        if (minutes) pomo.total = clamp(Math.round(minutes * 60), 5, 180 * 60);
+        pomo.left = pomo.total;
+        pomoDisplay();
+        toast('Pomodoro reset to ' + Math.round(pomo.total / 60) + ' min.');
+    }
+
+    /* ---------------- Feature buttons ---------------- */
+    let autoScrollTimer = null;
+    S('f-matrix').onclick = () => { setMatrix(!mActive); countAction(); };
+    S('f-scroll').onclick = function () {
+        if (autoScrollTimer) {
+            clearInterval(autoScrollTimer); autoScrollTimer = null;
+            setPressed(this, false, null, null); this.textContent = '\u2B07\uFE0F Auto Scroll';
+        } else {
+            autoScrollTimer = setInterval(() => {
+                window.scrollBy(0, 2);
+                const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+                if (maxScroll > 0 && window.scrollY >= maxScroll - 4) S('f-scroll').click();
+            }, 16);
+            setPressed(this, true, null, null); this.textContent = '\u23F8\uFE0F Pause Scroll';
+        }
+        countAction();
+    };
+    let fontSize = 16;
+    S('f-font').onclick = () => {
+        fontSize = fontSize === 16 ? 20 : (fontSize === 20 ? 12 : 16);
+        document.documentElement.style.fontSize = fontSize + 'px';
+        toast('Font size: ' + fontSize + 'px');
+        countAction();
+    };
+    let crtOn = true;
+    S('f-crt').onclick = function () {
+        crtOn = !crtOn;
+        S('crt').style.display = crtOn ? 'block' : 'none';
+        document.body.classList.toggle('crt-curve', crtOn);
+        setPressed(this, crtOn, '\u{1F4FA} CRT: On', '\u{1F4FA} CRT: Off');
+        toast('CRT overlay ' + (crtOn ? 'on' : 'off') + '.');
+        countAction();
+    };
+    S('f-pip').onclick = async () => {
+        countAction();
+        try {
+            if (document.pictureInPictureElement) { await document.exitPictureInPicture(); toast('Picture-in-picture closed.'); return; }
+            if (!document.pictureInPictureEnabled || !HTMLVideoElement.prototype.requestPictureInPicture) {
+                toast('Picture-in-picture is not supported in this browser.');
+                return;
+            }
+            drawNeuralFrame(); // ensure the source canvas has visible content
+            const v = document.createElement('video');
+            v.muted = true; v.playsInline = true;
+            v.srcObject = nCvs.captureStream(30);
+            await v.play();
+            await v.requestPictureInPicture();
+            toast('Neural network is now floating in picture-in-picture. Click PiP again to close.');
+            v.addEventListener('leavepictureinpicture', () => { v.srcObject = null; v.remove(); });
+        } catch (e) {
+            toast('PiP failed: ' + e.message);
+            termLog('PiP error: ' + e.message);
+        }
+    };
+    let ttsSpeaking = false;
+    S('f-tts').onclick = function () {
+        countAction();
+        if (!('speechSynthesis' in window)) { toast('Text-to-speech is not supported in this browser.'); return; }
+        if (ttsSpeaking) {
+            speechSynthesis.cancel(); ttsSpeaking = false;
+            setPressed(this, false, null, null); this.textContent = '\u{1F5E3}\uFE0F Text to Speech';
+            toast('Speech stopped.');
+            return;
+        }
+        speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance('System overload. God Mode 6.0, The Omniscient, is fully online.');
+        u.lang = 'en-US';
+        u.onend = u.onerror = () => {
+            ttsSpeaking = false;
+            setPressed(S('f-tts'), false, null, null);
+            S('f-tts').textContent = '\u{1F5E3}\uFE0F Text to Speech';
         };
+        ttsSpeaking = true;
+        setPressed(this, true, null, null); this.textContent = '\u{1F507} Stop Speech';
+        speechSynthesis.speak(u);
+    };
+    S('f-color').onclick = async () => {
+        countAction();
+        if (window.EyeDropper) {
+            try {
+                const result = await new EyeDropper().open();
+                document.documentElement.style.setProperty('--primary', result.sRGBHex);
+                toast('Picked color ' + result.sRGBHex + ' — set as accent. (Theme button restores presets.)');
+                termLog('Eyedropper picked ' + result.sRGBHex);
+                return;
+            } catch (e) {
+                if (e.name === 'AbortError') { toast('Eyedropper cancelled.'); return; }
+                termLog('Eyedropper error: ' + e.message);
+            }
+        }
+        toast('Eyedropper unsupported here — opening the color picker instead.');
+        const picker = S('color-fallback');
+        picker.oninput = () => {
+            document.documentElement.style.setProperty('--primary', picker.value);
+            termLog('Accent color set from picker: ' + picker.value);
+        };
+        picker.click();
+    };
+    let recorder = null, recordStream = null, recordChunks = [];
+    S('f-record').onclick = async function () {
+        countAction();
+        if (recorder && recorder.state === 'recording') { recorder.stop(); return; }
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia || typeof MediaRecorder === 'undefined') {
+            toast('Screen recording is not supported in this browser.');
+            return;
+        }
+        try {
+            recordStream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+        } catch (e) {
+            toast(e.name === 'NotAllowedError' ? 'Screen recording cancelled or permission denied.' : 'Screen recording failed: ' + e.message);
+            return;
+        }
+        const mime = ['video/webm;codecs=vp9', 'video/webm', 'video/mp4'].find(m => { try { return MediaRecorder.isTypeSupported(m); } catch (e) { return false; } });
+        try {
+            recorder = new MediaRecorder(recordStream, mime ? { mimeType: mime } : undefined);
+        } catch (e) {
+            recordStream.getTracks().forEach(t => t.stop());
+            toast('Could not start recorder: ' + e.message);
+            return;
+        }
+        recordChunks = [];
+        recorder.ondataavailable = e => { if (e.data && e.data.size) recordChunks.push(e.data); };
+        recorder.onstop = () => {
+            const type = recorder.mimeType || 'video/webm';
+            const ext = type.includes('mp4') ? 'mp4' : 'webm';
+            const blob = new Blob(recordChunks, { type: type });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url; a.download = 'godmode-recording.' + ext;
+            document.body.appendChild(a); a.click(); a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 4000);
+            if (recordStream) recordStream.getTracks().forEach(t => t.stop());
+            recorder = null; recordStream = null;
+            setPressed(S('f-record'), false, '\u23F9\uFE0F Stop Recording', '\u{1F3A5} Screen Record');
+            toast('Recording saved (' + Math.max(1, Math.round(blob.size / 1024)) + ' KB).');
+            termLog('Screen recording downloaded: godmode-recording.' + ext);
+        };
+        recordStream.getVideoTracks()[0].addEventListener('ended', () => {
+            if (recorder && recorder.state === 'recording') recorder.stop();
+        });
+        recorder.start(250);
+        setPressed(this, true, '\u23F9\uFE0F Stop Recording', '\u{1F3A5} Screen Record');
+        toast('Recording your screen — click Stop Recording to save the video.');
+        termLog('Screen recording started.');
+    };
+    async function shareSite() {
+        const data = { title: 'God Mode 6.0: The Omniscient', text: 'Enter God Mode 6.0 — the omniscient dashboard.', url: location.href };
+        if (navigator.share) {
+            try { await navigator.share(data); toast('Shared.'); return; }
+            catch (e) { if (e.name === 'AbortError') { toast('Share cancelled.'); return; } }
+        }
+        await copyText(location.href, 'Share unsupported here — link copied to clipboard instead.');
+    }
+    S('f-share').onclick = () => { countAction(); shareSite(); };
+    S('f-lock').onclick = async function () {
+        countAction();
+        try {
+            if (document.pointerLockElement) { document.exitPointerLock(); return; }
+            const result = document.body.requestPointerLock();
+            if (result && result.catch) await result;
+        } catch (e) {
+            toast('Pointer lock failed: ' + e.message);
+        }
+    };
+    document.addEventListener('pointerlockchange', () => {
+        const locked = !!document.pointerLockElement;
+        setPressed(S('f-lock'), locked, '\u{1F513} Unlock Pointer', '\u{1F512} Lock Pointer');
+        toast(locked ? 'Pointer locked. Press Esc or click Unlock Pointer to release.' : 'Pointer unlocked.');
+    });
+    document.addEventListener('pointerlockerror', () => toast('Pointer lock was blocked by the browser.'));
+    S('f-pomo').onclick = () => { pomoToggle(); countAction(); };
+    S('f-pomo-reset').onclick = () => { pomoReset(); countAction(); };
+    S('f-contact').onclick = async () => {
+        countAction();
+        if (!('contacts' in navigator) || !navigator.contacts.select) {
+            toast('Contact Picker is unsupported in this browser (it works mainly on Chrome for Android).');
+            termLog('Contacts API unavailable.');
+            return;
+        }
+        try {
+            const props = await navigator.contacts.getProperties().catch(() => ['name']);
+            const wanted = ['name', 'email', 'tel'].filter(p => props.includes(p));
+            const picked = await navigator.contacts.select(wanted.length ? wanted : ['name'], { multiple: true });
+            if (!picked.length) { toast('No contacts selected.'); return; }
+            const names = picked.map(c => (c.name && c.name[0]) || 'Unnamed').join(', ');
+            toast('Selected ' + picked.length + ' contact(s): ' + names);
+            termLog('Contacts selected: ' + names);
+        } catch (e) {
+            toast(e.name === 'AbortError' ? 'Contact selection cancelled.' : 'Contacts failed: ' + e.message);
+        }
+    };
+    let barcodeStream = null, barcodeTimer = null;
+    function stopBarcode() {
+        clearInterval(barcodeTimer); barcodeTimer = null;
+        if (barcodeStream) barcodeStream.getTracks().forEach(t => t.stop());
+        barcodeStream = null;
+        S('barcode-video').srcObject = null;
+        S('barcode-overlay').hidden = true;
+    }
+    S('barcode-close').onclick = () => { stopBarcode(); toast('Barcode scanner stopped.'); };
+    S('f-barcode').onclick = async () => {
+        countAction();
+        if (!('BarcodeDetector' in window)) {
+            toast('BarcodeDetector is unsupported in this browser (try Chrome). Nothing to scan with here.');
+            termLog('BarcodeDetector unavailable.');
+            return;
+        }
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            toast('No camera access available in this browser/context.');
+            return;
+        }
+        const overlay = S('barcode-overlay');
+        const status = S('barcode-status');
+        overlay.hidden = false;
+        status.textContent = 'Requesting camera permission...';
+        try {
+            barcodeStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        } catch (e) {
+            status.textContent = 'Camera unavailable or permission denied: ' + e.message;
+            toast('Camera permission denied — barcode scan cancelled.');
+            return;
+        }
+        const video = S('barcode-video');
+        video.srcObject = barcodeStream;
+        try { await video.play(); } catch (e) { /* autoplay of muted stream is normally allowed */ }
+        let detector;
+        try { detector = new BarcodeDetector(); }
+        catch (e) { status.textContent = 'BarcodeDetector failed to initialise: ' + e.message; return; }
+        status.textContent = 'Scanning... point the camera at a barcode or QR code.';
+        termLog('Barcode scanner started.');
+        barcodeTimer = setInterval(async () => {
+            if (video.readyState < 2) return;
+            try {
+                const codes = await detector.detect(video);
+                if (codes.length) {
+                    const value = codes[0].rawValue || '(empty)';
+                    stopBarcode();
+                    toast('Scanned ' + (codes[0].format || 'code') + ': ' + value);
+                    termLog('Barcode scanned [' + (codes[0].format || 'unknown') + ']: ' + value);
+                    copyText(value, 'Scanned value copied to clipboard.');
+                }
+            } catch (e) { /* transient detect errors are normal */ }
+        }, 300);
+    };
+    S('f-boom').onclick = () => {
+        countAction();
+        if (S('detonator-overlay')) return;
+        document.body.classList.add('eff-wobble');
+        setFx('invert', true);
+        toast('Detonator armed... 3 seconds to impact. (Reset Effects saves you.)');
+        setTimeout(() => {
+            document.body.classList.remove('eff-wobble');
+            const overlay = document.createElement('div');
+            overlay.className = 'overlay'; overlay.id = 'detonator-overlay';
+            overlay.setAttribute('role', 'alertdialog');
+            overlay.setAttribute('aria-label', 'Omniverse destroyed');
+            const h = document.createElement('h2'); h.textContent = 'OMNIVERSE DESTROYED';
+            const p = document.createElement('p'); p.textContent = 'Reality has been temporarily deleted. Nothing was actually harmed.';
+            const restore = document.createElement('button');
+            restore.className = 'btn'; restore.textContent = '\u9851\uFE0F Restore Reality';
+            restore.style.cssText = 'padding:14px 28px;font-size:1rem;';
+            restore.onclick = () => { resetEffects(false); toast('Reality restored. Welcome back.'); };
+            overlay.append(h, p, restore);
+            document.body.appendChild(overlay);
+            restore.focus();
+            termLog('DETONATOR: omniverse destroyed (restore available).');
+        }, 3000);
+    };
+    function makeUuid() {
+        if (crypto.randomUUID) return crypto.randomUUID();
+        const b = new Uint8Array(16);
+        crypto.getRandomValues(b);
+        b[6] = (b[6] & 0x0f) | 0x40; b[8] = (b[8] & 0x3f) | 0x80;
+        const hex = Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
+        return hex.slice(0, 8) + '-' + hex.slice(8, 12) + '-' + hex.slice(12, 16) + '-' + hex.slice(16, 20) + '-' + hex.slice(20);
+    }
+    S('n-uuid').onclick = async () => {
+        countAction();
+        const u = makeUuid();
+        termLog('Generated UUID: ' + u);
+        await copyText(u, 'UUID copied: ' + u);
+    };
+    S('n-hex').onclick = () => {
+        countAction();
+        const c = randomHex();
+        document.documentElement.style.setProperty('--secondary', c);
+        toast('Random accent color: ' + c + ' (Theme button restores presets.)');
+        termLog('Random color applied: ' + c);
+    };
+    const jokes = [
+        '99 bugs on the wall, take one down, patch it around — 127 bugs on the wall.',
+        'There are only 10 types of people: those who understand binary and those who do not.',
+        'A SQL query walks into a bar, sees two tables, and asks: "Mind if I join you?"',
+        'Why do programmers prefer dark mode? Because light attracts bugs.',
+        'I told my computer I needed a break. Now it will not stop sending me KitKat ads.',
+        'Debugging: being the detective in a crime movie where you are also the murderer.'
+    ];
+    let jokeIndex = 0;
+    S('n-joke').onclick = () => { countAction(); toast(jokes[jokeIndex++ % jokes.length]); };
+    S('n-invert').onclick = () => { setFx('invert', !fx.invert); countAction(); };
+    S('n-blur').onclick = () => { setFx('blur', !fx.blur); countAction(); };
+    S('n-pixel').onclick = () => { setFx('pixel', !fx.pixel); toast(fx.pixel ? 'Pixelate ON — chunky retro mode.' : 'Pixelate OFF.'); countAction(); };
+    S('n-shake').onclick = () => {
+        shakeOn = !shakeOn;
+        document.body.classList.toggle('eff-wobble', shakeOn);
+        syncEffectButtons(); countAction();
+    };
+    S('n-rainbow').onclick = () => { setFx('rainbow', !fx.rainbow); countAction(); };
+    S('n-bw').onclick = () => { setFx('bw', !fx.bw); toast(fx.bw ? 'Black & white ON (click again to restore color).' : 'Color restored.'); countAction(); };
+    S('n-gravity').onclick = () => {
+        gravityOn = !gravityOn;
+        document.querySelectorAll('.card').forEach(c => { c.style.transform = ''; });
+        container.classList.toggle('zero-g', gravityOn);
+        syncEffectButtons();
+        toast(gravityOn ? 'Zero gravity — cards drifting away. Click again to bring them back.' : 'Gravity restored.');
+        countAction();
+    };
+    S('n-chaos').onclick = () => {
+        chaosOn = !chaosOn;
+        applyChaosClasses();
+        syncEffectButtons();
+        toast(chaosOn ? 'Chaos animations ON.' : 'Chaos animations OFF.');
+        countAction();
+    };
+    S('n-clear').onclick = () => { term.innerHTML = '<p>&gt; Terminal cleared.</p>'; countAction(); };
 
-        // ---------------------------------------------------------
-        // 5.0 舊有按鈕事件 (未刪減)
-        // ---------------------------------------------------------
-        const mCanvas=S('matrix-canvas'), mCtx=mCanvas.getContext('2d'); let mActive=false, mInt; mCanvas.width=window.innerWidth; mCanvas.height=window.innerHeight; const drops=Array(Math.floor(mCanvas.width/16)).fill(1);
-        S('f-matrix').onclick = () => { mActive=!mActive; mCanvas.style.opacity=mActive?1:0; mCanvas.style.zIndex=mActive?1:-1; if(mActive) mInt=setInterval(()=>{ mCtx.fillStyle="rgba(0,0,0,0.1)"; mCtx.fillRect(0,0,mCanvas.width,mCanvas.height); mCtx.fillStyle="#0f0"; mCtx.font="16px monospace"; drops.forEach((d,i)=>{ mCtx.fillText(String.fromCharCode(0x30A0+Math.random()*96), i*16, d*16); if(d*16>mCanvas.height&&Math.random()>0.95) drops[i]=0; drops[i]++; }); },33); else clearInterval(mInt); };
-        let scrl; S('f-scroll').onclick=function(){ if(scrl){clearInterval(scrl);scrl=null;this.innerText='⬇️ 自動滾';}else{scrl=setInterval(()=>window.scrollBy(0,2),16);this.innerText='⏸️ 暫停';} };
-        let fSize=16; S('f-font').onclick=()=>{ fSize=fSize===16?20:(fSize===20?12:16); document.documentElement.style.fontSize=fSize+'px'; log(`字體: ${fSize}px`); };
-        S('f-crt').onclick=function(){ const c=S('crt'); c.style.display=c.style.display==='none'?'block':'none'; };
-        S('f-pip').onclick=async()=>{ try{ const v=document.createElement('video'); v.srcObject=mCanvas.captureStream(); await v.play(); await v.requestPictureInPicture(); }catch(e){} };
-        S('f-tts').onclick=()=>{ const u=new SpeechSynthesisUtterance("系統超載"); u.lang='zh-TW'; speechSynthesis.speak(u); };
-        S('f-color').onclick=async()=>{ if(window.EyeDropper) {const ed=new EyeDropper(); const c=await ed.open(); document.documentElement.style.setProperty('--primary', c.sRGBHex);} };
-        S('f-record').onclick=async()=>{ try{ const stream=await navigator.mediaDevices.getDisplayMedia({video:true}); stream.getTracks()[0].onended=()=>log('錄影結束'); }catch(e){} };
-        S('f-share').onclick=()=>{ navigator.share?navigator.share({title:'God Mode',url:location.href}):''; };
-        S('f-lock').onclick=()=>{ document.body.requestPointerLock(); };
-        let pt, time=1500; S('f-pomo').onclick=()=>{ clearInterval(pt); pt=setInterval(()=>{ time--; S('timer-info').innerText=`🍅 ${Math.floor(time/60)}:${(time%60).toString().padStart(2,'0')}`; if(time<=0){clearInterval(pt); if(navigator.vibrate)navigator.vibrate(1000);} },1000); };
-        S('f-contact').onclick=async()=>{ if('contacts' in navigator){ try{ await navigator.contacts.select(['name'],{multiple:true}); }catch(e){} } };
-        S('f-barcode').onclick=()=>{ log(window.BarcodeDetector ? '支援條碼' : '不支援'); };
-        S('f-boom').onclick=()=>{ document.body.classList.add('eff-invert', 'eff-wobble'); setTimeout(()=>document.body.innerHTML='<h1 style="color:red;text-align:center;margin-top:40vh;font-size:5rem;">OMNIVERSE DESTROYED</h1>', 3000); };
-        S('n-uuid').onclick = () => { const u=crypto.randomUUID(); navigator.clipboard.writeText(u); log(`已複製 UUID`); };
-        S('n-hex').onclick = () => { const c=`#${Math.floor(Math.random()*16777215).toString(16)}`; document.documentElement.style.setProperty('--secondary', c); };
-        S('n-joke').onclick = () => { log("99個 Bug 在牆上，修了一個，變成 127 個 Bug在牆上。"); };
-        S('n-invert').onclick = () => { document.body.classList.toggle('eff-invert'); };
-        S('n-blur').onclick = () => { document.body.style.filter = document.body.style.filter==='blur(5px)' ? 'none' : 'blur(5px)'; };
-        S('n-pixel').onclick = () => { mCanvas.style.imageRendering="pixelated"; };
-        S('n-shake').onclick = () => { document.body.classList.toggle('eff-wobble'); };
-        S('n-rainbow').onclick = () => { document.body.classList.toggle('eff-hueShift'); };
-        S('n-bw').onclick = () => { document.body.style.filter = "grayscale(100%)"; setTimeout(()=>document.body.style.filter="none", 5000); };
-        S('n-gravity').onclick = () => { document.querySelectorAll('.card').forEach(c=>c.style.transform='translateY(100vh) rotate(45deg)'); };
-        S('n-chaos').onclick = () => { document.querySelectorAll('.card').forEach(c => { c.className = `card eff-${animNames[Math.floor(Math.random() * animNames.length)]}`; }); };
-        S('n-clear').onclick = () => { term.innerHTML = '<p>> 終端機已清理。</p>'; };
+    /* ---------------- New feature buttons ---------------- */
+    function openHelp() { S('help-overlay').hidden = false; S('help-close').focus(); }
+    function closeHelp() { S('help-overlay').hidden = true; }
+    S('x-help').onclick = () => { openHelp(); countAction(); };
+    S('help-close').onclick = closeHelp;
+    S('help-overlay').addEventListener('click', e => { if (e.target === S('help-overlay')) closeHelp(); });
+    S('x-reset').onclick = () => { resetEffects(true); countAction(); };
+    S('x-undo').onclick = () => { undoLast(); };
+    S('x-add').onclick = () => {
+        const fresh = addNodes(1, 'Add Node button');
+        if (fresh.length) toast('Added ' + fresh[0].title);
+        countAction();
+    };
+    S('x-theme').onclick = () => { applyTheme(themeIndex + 1, true); countAction(); };
+    S('x-perf').onclick = () => { applyPerf(!perfMode, true); countAction(); };
+    S('x-stats').onclick = function () {
+        const panel = S('stats-panel');
+        panel.classList.toggle('open');
+        setPressed(this, panel.classList.contains('open'));
+        renderStats(); countAction();
+    };
+    S('x-copy').onclick = async () => { countAction(); await copyText(location.href, 'Page link copied to clipboard.'); };
+    function exportLog() {
+        const lines = Array.from(term.querySelectorAll('p')).map(p => p.textContent).join('\n');
+        download('godmode-terminal-log.txt', lines + '\n');
+        toast('Terminal log exported (' + term.children.length + ' lines).');
+    }
+    function exportJson() {
+        const payload = {
+            exportedAt: new Date().toISOString(),
+            site: location.href,
+            theme: themes[themeIndex].name,
+            stats: { actions: stats.actions, commands: stats.commands, uptimeSeconds: uptime },
+            cards: cardsData
+        };
+        download('godmode-data.json', JSON.stringify(payload, null, 2), 'application/json');
+        toast('Card data + stats exported as JSON.');
+    }
+    S('x-export-log').onclick = () => { exportLog(); countAction(); };
+    S('x-export-json').onclick = () => { exportJson(); countAction(); };
+    S('x-loadmore').onclick = () => {
+        const fresh = addNodes(4, 'Load More button');
+        if (fresh.length) toast('Loaded ' + fresh.length + ' more NODEs.');
+        countAction();
+    };
+    S('x-reset-cards').onclick = () => {
+        nextCardId = 0;
+        cardsData = Array.from({ length: 16 }, makeCard);
+        undoStack.length = 0;
+        saveCards(); renderCards(); countAction();
+        toast('Cards reset to 16 fresh NODEs.');
+    };
+    S('filter-select').onchange = () => { renderCards(); countAction(); };
+    S('sort-select').onchange = () => { renderCards(); countAction(); };
 
-        // ---------------------------------------------------------
-        // [NEW: 201-240] 40 個動態按鈕指令生成 (Hyper Commands)
-        // ---------------------------------------------------------
+    /* ---------------- Hyper commands (40 generated buttons) ---------------- */
+    const hyperCommands = [
+        { id: 'h-synth', label: '\u{1F3B5} Synth: Off', pressed: true, action: () => setSynth(!synthEnabled) },
+        { id: 'h-melt', label: '\u{1FAE0} Melt Screen', pressed: true, action: () => { meltOn = !meltOn; document.body.classList.toggle('eff-melt', meltOn); syncEffectButtons(); } },
+        { id: 'h-disco', label: '\u{1FAA9} Disco', pressed: true, action: () => setDisco(!discoTimer) },
+        { id: 'h-garble', label: '\u{1F635} Garble Text', pressed: true, action: () => setGarble(!garbleOn) },
+        { id: 'h-ascend', label: '\u{1F6F8} Ascend', pressed: true, action: () => {
+            ascendOn = !ascendOn;
+            document.body.style.transition = 'transform 3s ease';
+            document.body.style.transform = ascendOn ? 'translateY(-60vh) scale(0.4)' : '';
+            syncEffectButtons();
+            toast(ascendOn ? 'Ascending... click Ascend again (or Reset) to come back down.' : 'Back on the ground.');
+        } },
+        { id: 'h-deepfry', label: '\u{1F364} Deep-Fry', pressed: true, action: () => setFx('deepfry', !fx.deepfry) },
+        { id: 'h-zoom', label: '\u{1F921} Zoom Rampage', pressed: true, action: () => setZoomRampage(!zoomTimer) },
+        { id: 'h-hf', label: '\u{1F3A8} Random Hyper-Filter', action: applyRandomHf }
+    ];
+    (() => {
         const mainCtrl = S('main-controls');
-        const hyperCommands = [
-            {n:"🎵 啟動音效", a:initAudio}, {n:"🫠 融化畫面", a:()=>{document.body.classList.toggle('eff-melt');}},
-            {n:"🪩 迪斯可", a:()=>{setInterval(()=>{document.documentElement.style.setProperty('--primary', `#${Math.floor(Math.random()*16777215).toString(16)}`)},100);}},
-            {n:"😵 亂碼", a:()=>{document.querySelectorAll('h1, h2, span, p').forEach(el=>el.innerText = Math.random().toString(36).substring(2));}},
-            {n:"🛸 升天", a:()=>{document.body.style.transform='translateY(-1000px) scale(0.1)'; document.body.style.transition='5s';}},
-            {n:"🍤 深海炸", a:()=>{document.body.style.filter='contrast(500%) saturate(500%) blur(1px)';}},
-            {n:"🤡 縮放暴走", a:()=>{setInterval(()=>document.body.style.zoom=Math.random()*2, 500);}},
-            {n:"🎨 套用隨機 HF", a:()=>{document.body.className = `crt-curve hf-${Math.floor(Math.random()*50)+1}`;}},
-            // 由於版面限制，其餘 32 個按鈕以迴圈批次生成隨機視覺破壞效果
-        ];
-        
-        for(let i=0; i<40; i++) {
-            const btn = document.createElement('button'); btn.className = 'btn';
-            if(hyperCommands[i]) {
-                btn.innerText = hyperCommands[i].n; btn.onclick = () => { hyperCommands[i].a(); termLog(`Executed: ${hyperCommands[i].n}`); };
+        for (let i = 0; i < 40; i++) {
+            const btn = document.createElement('button');
+            btn.className = 'btn'; btn.type = 'button';
+            if (hyperCommands[i]) {
+                const cmd = hyperCommands[i];
+                btn.id = cmd.id;
+                btn.textContent = cmd.label;
+                if (cmd.pressed) btn.setAttribute('aria-pressed', 'false');
+                btn.onclick = () => { cmd.action(); termLog('Executed: ' + cmd.label.replace(/: (On|Off)$/, '')); countAction(); };
             } else {
-                btn.innerText = `⚠️ CMD_${208+i}`;
-                btn.onclick = () => { 
-                    const cards = document.querySelectorAll('.card'); if(cards.length>0) cards[Math.floor(Math.random()*cards.length)].classList.toggle(`hf-${Math.floor(Math.random()*50)+1}`);
-                    playRandomTone(); termLog(`Executed Random Hyper-Filter injection.`);
+                btn.textContent = '\u26A0\uFE0F CMD_' + (208 + i);
+                btn.setAttribute('aria-label', 'Apply a random hyper-filter to a random card');
+                btn.onclick = () => {
+                    const cards = document.querySelectorAll('.card');
+                    if (!cards.length) { toast('No visible cards to inject a hyper-filter into.'); return; }
+                    const card = cards[Math.floor(Math.random() * cards.length)];
+                    const hf = 'hf-' + (1 + Math.floor(Math.random() * 50));
+                    const wasOn = card.classList.contains(hf);
+                    for (let k = 1; k <= 50; k++) card.classList.remove('hf-' + k);
+                    if (!wasOn) card.classList.add(hf);
+                    playRandomTone();
+                    termLog('Hyper-filter ' + hf.toUpperCase() + (wasOn ? ' removed from' : ' injected into') + ' a card.');
+                    countAction();
                 };
             }
             mainCtrl.appendChild(btn);
         }
+    })();
 
-        // ---------------------------------------------------------
-        // 5.0 全域粒子引擎 (未刪減) + [NEW] 整合 Synth
-        // ---------------------------------------------------------
-        const pCvs = S('particle-canvas'), pCtx = pCvs.getContext('2d'); pCvs.width = window.innerWidth; pCvs.height = window.innerHeight; let particles = [];
-        window.addEventListener('resize', () => { pCvs.width = window.innerWidth; pCvs.height = window.innerHeight; nCvs.width = window.innerWidth; nCvs.height = window.innerHeight; });
-        document.addEventListener('click', (e) => {
-            playRandomTone(); // [NEW] 點擊音效
-            for(let i=0; i<15; i++) { particles.push({ x: e.clientX, y: e.clientY, vx: (Math.random()-0.5)*10, vy: (Math.random()-0.5)*10, life: 1, color: `hsl(${Math.random()*360}, 100%, 50%)` }); }
-        });
-        const drawParticles = () => {
-            pCtx.clearRect(0,0,pCvs.width,pCvs.height);
-            particles.forEach((p, i) => {
-                p.x += p.vx; p.y += p.vy; p.life -= 0.02; pCtx.globalAlpha = Math.max(0, p.life); pCtx.fillStyle = p.color;
-                pCtx.beginPath(); pCtx.arc(p.x, p.y, 3, 0, Math.PI*2); pCtx.fill(); if(p.life <= 0) particles.splice(i, 1);
-            }); requestAnimationFrame(drawParticles);
-        }; drawParticles();
-
-        // ---------------------------------------------------------
-        // [NEW: 1-100] 神經網路星圖引擎 (Neural Network Canvas)
-        // ---------------------------------------------------------
-        const nCvs = S('neural-canvas'), nCtx = nCvs.getContext('2d'); nCvs.width = window.innerWidth; nCvs.height = window.innerHeight;
-        let nodes = [];
-        for(let i=0; i<100; i++) { nodes.push({ x: Math.random()*nCvs.width, y: Math.random()*nCvs.height, vx: (Math.random()-0.5)*2, vy: (Math.random()-0.5)*2 }); }
-        
-        const drawNeural = () => {
-            nCtx.clearRect(0, 0, nCvs.width, nCvs.height);
-            nCtx.fillStyle = 'cyan'; nCtx.strokeStyle = 'rgba(0, 255, 255, 0.15)'; nCtx.lineWidth = 1;
-            
-            nodes.forEach((node, i) => {
-                // 移動與邊界反彈
-                node.x += node.vx; node.y += node.vy;
-                if(node.x < 0 || node.x > nCvs.width) node.vx *= -1; if(node.y < 0 || node.y > nCvs.height) node.vy *= -1;
-                
-                // 滑鼠引力互動
-                const dx = mouseX - node.x, dy = mouseY - node.y; const dist = Math.sqrt(dx*dx + dy*dy);
-                if(dist < 150) { node.x += dx * 0.02; node.y += dy * 0.02; }
-
-                // 畫節點
-                nCtx.beginPath(); nCtx.arc(node.x, node.y, 2, 0, Math.PI*2); nCtx.fill();
-
-                // 連線 (O(N^2) 運算, 壓力測試)
-                for(let j=i+1; j<nodes.length; j++) {
-                    const nx = nodes[j].x - node.x, ny = nodes[j].y - node.y; const d = Math.sqrt(nx*nx + ny*ny);
-                    if(d < 100) { nCtx.beginPath(); nCtx.moveTo(node.x, node.y); nCtx.lineTo(nodes[j].x, nodes[j].y); nCtx.stroke(); }
-                }
-            });
-            requestAnimationFrame(drawNeural);
+    /* ---------------- Search + command parser ---------------- */
+    const searchInput = S('mega-search');
+    searchInput.addEventListener('input', () => renderCards());
+    function runCommand(raw) {
+        const parts = raw.trim().toLowerCase().split(/\s+/).filter(Boolean);
+        if (!parts.length) return false;
+        const cmd = parts[0], arg = parts[1];
+        const known = {
+            help: () => openHelp(),
+            clear: () => { term.innerHTML = '<p>&gt; Terminal cleared.</p>'; },
+            matrix: () => setMatrix(!mActive),
+            konami: () => triggerKonami(),
+            reset: () => resetEffects(true),
+            undo: () => undoLast(),
+            add: () => { const f = addNodes(1, 'command'); if (f.length) toast('Added ' + f[0].title); },
+            theme: () => applyTheme(themeIndex + 1, true),
+            disco: () => setDisco(!discoTimer),
+            stats: () => S('x-stats').click(),
+            export: () => exportJson(),
+            log: () => exportLog(),
+            fav: () => { S('filter-select').value = 'favorites'; renderCards(); },
+            favorites: () => { S('filter-select').value = 'favorites'; renderCards(); },
+            all: () => { S('filter-select').value = 'all'; renderCards(); },
+            hacked: () => { S('filter-select').value = 'hacked'; renderCards(); },
+            sort: () => {
+                S('sort-select').value = arg === 'desc' ? 'title-desc' : 'title-asc';
+                renderCards(); toast('Sorted by title ' + (arg === 'desc' ? 'Z-A' : 'A-Z') + '.');
+            },
+            pomodoro: () => {
+                const mins = parseFloat(arg);
+                if (mins > 0) { pomoReset(mins); pomoToggle(); }
+                else pomoToggle();
+            },
+            joke: () => S('n-joke').click(),
+            uuid: () => S('n-uuid').click(),
+            share: () => shareSite(),
+            invert: () => setFx('invert', !fx.invert),
+            blur: () => setFx('blur', !fx.blur),
+            bw: () => setFx('bw', !fx.bw),
+            pixel: () => setFx('pixel', !fx.pixel),
+            crt: () => S('f-crt').click(),
+            gravity: () => S('n-gravity').click(),
+            chaos: () => S('n-chaos').click(),
+            synth: () => setSynth(arg === 'off' ? false : arg === 'on' ? true : !synthEnabled),
+            record: () => S('f-record').click(),
+            barcode: () => S('f-barcode').click(),
+            boom: () => S('f-boom').click(),
+            'reset-cards': () => S('x-reset-cards').click()
         };
-        drawNeural(); termLog("100 Nodes Neural Engine Online.");
-
-        // ---------------------------------------------------------
-        // 5.0 Konami Code & 搜尋與卡片渲染 (未刪減)
-        // ---------------------------------------------------------
-        let kKeys=[]; window.addEventListener('keydown', e=>{ kKeys.push(e.key); if(kKeys.length>10) kKeys.shift(); if(kKeys.join('')==='ArrowUpArrowUpArrowDownArrowDownArrowLeftArrowRightArrowLeftArrowRightba'){ log('🔓 Konami Code！'); document.body.classList.toggle('eff-spin'); kKeys=[]; } });
-        S('mega-search').oninput = e => { renderCards(e.target.value); };
-
-        const container = S('grid-container');
-        let miniGraphTimers = [];
-        const renderCards = (filter = '') => {
-            miniGraphTimers.forEach(clearInterval); miniGraphTimers = [];
-            container.innerHTML = '';
-            cardsData.filter(c => c.title.includes(filter.toUpperCase())).forEach((data, idx) => {
-                const card = document.createElement('article'); card.className = 'card'; card.style.animationDelay = `${idx * 0.05}s`;
-                card.innerHTML = `<img src="https://picsum.photos/400/200?random=${data.id}" loading="lazy"><h2>${data.title}</h2><p>${data.desc}</p><div style="margin-top:15px; display:flex; gap:10px;"><button class="btn cmd-hack">破解 [Hack]</button><button class="btn cmd-del">抹除 [Del]</button></div><canvas width="250" height="20" class="mini-graph" style="margin-top:10px; opacity:0.5;"></canvas>`;
-                const cvs = card.querySelector('.mini-graph'); const ctx = cvs.getContext('2d'); miniGraphTimers.push(setInterval(()=>{ ctx.clearRect(0,0,250,20); ctx.fillStyle='cyan'; for(let i=0;i<50;i++){ ctx.fillRect(i*5, 20-Math.random()*20, 4, 20); } }, 100));
-                card.querySelector('.cmd-hack').onclick = function() { this.innerText = '已解鎖'; this.style.color = '#0f0'; this.style.borderColor = '#0f0'; card.querySelector('p').innerText = '解碼成功。'; log(`破解 ${data.title}`); playRandomTone(); };
-                card.querySelector('.cmd-del').onclick = () => { card.style.transform = 'scale(0) rotate(90deg)'; card.style.opacity = 0; setTimeout(()=>card.remove(), 500); };
-                card.addEventListener('mousemove', e => { const rect = card.getBoundingClientRect(); const x = e.clientX - rect.left - rect.width/2; const y = e.clientY - rect.top - rect.height/2; card.style.transform = `perspective(1000px) rotateX(${-y/10}deg) rotateY(${x/10}deg) scale3d(1.05, 1.05, 1.05)`; });
-                card.addEventListener('mouseleave', () => { card.style.transform = `perspective(1000px) rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)`; });
-                container.appendChild(card);
-            });
-        };
-
-        window.addEventListener('scroll', () => {
-            if(window.innerHeight + window.scrollY >= document.body.offsetHeight - 50) {
-                const id = cardsData.length; cardsData.push({ id, title: `NODE//NEW_${Math.random().toString(36).substring(7).toUpperCase()}`, desc: `自動生成擴展...`});
-                renderCards(S('mega-search').value); termLog(`Scroll expanded: generated NODE ${id}`);
-            }
-        });
-
+        if (!known[cmd]) return false;
+        countCommand(); countAction();
+        termLog('Command executed: ' + raw.trim());
+        known[cmd]();
+        searchInput.value = '';
         renderCards();
-        log('God Mode 6.0 Omniscient：240+ 系統全數上線。');
-        termLog('OMNIVERSE INITIALIZED. 240 INJECTIONS LOADED.');
+        return true;
+    }
+    searchInput.addEventListener('keydown', e => {
+        if (e.key !== 'Enter') return;
+        const value = searchInput.value;
+        if (!runCommand(value)) {
+            termLog('No command named "' + value.trim() + '" — treating it as a card search. Type "help" for commands.');
+            toast('Not a command — filtering cards instead. Type "help" + Enter for commands.');
+            renderCards();
+        }
+    });
+
+    /* ---------------- Konami code + keyboard shortcuts ---------------- */
+    function triggerKonami() {
+        spinOn = !spinOn;
+        document.body.classList.toggle('eff-spin', spinOn);
+        toast(spinOn ? '\u{1F513} Konami Code! The world spins. Reset Effects stops it.' : 'Konami spin off.');
+        termLog('Konami code triggered (spin ' + (spinOn ? 'ON' : 'OFF') + ').');
+    }
+    const konamiSeq = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a'];
+    let konamiPos = 0;
+    window.addEventListener('keydown', e => {
+        const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement && document.activeElement.tagName || '');
+        if (e.key === 'Escape') {
+            if (!S('help-overlay').hidden) { closeHelp(); return; }
+            if (!S('barcode-overlay').hidden) { stopBarcode(); toast('Barcode scanner stopped.'); return; }
+            if (S('detonator-overlay')) { resetEffects(false); toast('Reality restored.'); return; }
+            return;
+        }
+        if (!typing) {
+            const expected = konamiSeq[konamiPos];
+            const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+            konamiPos = key === expected ? konamiPos + 1 : (key === konamiSeq[0] ? 1 : 0);
+            if (konamiPos === konamiSeq.length) { konamiPos = 0; triggerKonami(); countAction(); return; }
+        }
+        if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
+        switch (e.key) {
+            case '?': openHelp(); countAction(); break;
+            case '/': e.preventDefault(); searchInput.focus(); break;
+            case 'm': case 'M': setMatrix(!mActive); countAction(); break;
+            case 't': case 'T': applyTheme(themeIndex + 1, true); countAction(); break;
+            case 's': case 'S': S('x-stats').click(); break;
+            case 'f': case 'F': {
+                const sel = S('filter-select');
+                sel.value = sel.value === 'favorites' ? 'all' : 'favorites';
+                renderCards(); countAction();
+                break;
+            }
+            case 'r': case 'R': resetEffects(true); countAction(); break;
+            case 'p': case 'P': pomoToggle(); countAction(); break;
+        }
+    });
+
+    /* ---------------- Infinite scroll (append-only, filter-aware) ---------------- */
+    let lastAutoAdd = 0, capToastShown = false;
+    const sentinelObserver = new IntersectionObserver(entries => {
+        if (!entries.some(en => en.isIntersecting)) return;
+        const now = Date.now();
+        if (now - lastAutoAdd < 1200) return;
+        if (searchInput.value.trim() || S('filter-select').value !== 'all') {
+            termLog('Infinite scroll paused while a search/filter is active (use Load More instead).');
+            return;
+        }
+        if (cardsData.length >= MAX_CARDS) {
+            if (!capToastShown) { capToastShown = true; toast('Card limit reached (' + MAX_CARDS + ').'); }
+            return;
+        }
+        lastAutoAdd = now;
+        addNodes(4, 'infinite scroll');
+    }, { rootMargin: '400px' });
+    sentinelObserver.observe(S('sentinel'));
+
+    /* ---------------- Init ---------------- */
+    applyTheme(themeIndex, false);
+    applyPerf(perfMode, false);
+    pomoDisplay();
+    updateSynthHud();
+    syncEffectButtons();
+    saveCards();
+    renderCards();
+    termLog('OMNIVERSE INITIALIZED. All systems online. Press ? for help.');
+    toast('God Mode 6.0 Omniscient: all systems online. Press ? for help.');
     </script>
 </body>
 </html>
